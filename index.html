@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>কথা</title>
-<meta name="claude:search" content="বাংলাদেশের জন্য একটি বাংলা চ্যাট ও পরিচয়ের ওয়েবসাইটের কাজ করা ডেমো। ফোন নম্বরে লগইন, প্রোফাইল বানানো, বয়স ও এলাকা দিয়ে খোঁজা, চ্যাট, রিপোর্ট ও ব্লক করা যায়। প্রোফাইলগুলো নমুনা। দেখতে সবুজ ও হালকা রঙের, ডেটিং বা মেসেজিং অ্যাপের মতো।">
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: একটি কলামের অ্যাপ, উপরে ব্র্যান্ড ও ট্যাব, নিচে বিষয়বস্তু; চ্যাট ডেস্কটপে দুই ভাগ, ফোনে এক ভাগ */
 :root{
@@ -101,11 +99,20 @@ textarea.in{padding:10px 14px;min-height:96px;resize:vertical}
   h1.big{font-size:28px}
   .chatwrap{flex-direction:column;min-height:0}
   .clist{flex:none}
+  .thread{flex:none}
+  .msgs{min-height:320px}
   .chatwrap.open .clist{display:none}
   .chatwrap:not(.open) .thread{display:none}
   .back{display:inline-flex}
 }
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.callui{position:fixed;inset:0;background:#000;z-index:70;display:flex;flex-direction:column}
+.callui #rv{flex:1;width:100%;min-height:0;object-fit:cover;background:#111}
+.callui #lv{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));width:110px;height:150px;object-fit:cover;border-radius:12px;border:2px solid #fff;background:#222}
+.callui .ctext{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(20px + env(safe-area-inset-top,0px));color:#fff;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:999px;font-size:16px}
+.callui .cbtns{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.callui .btn{background:#fff;color:#1F1A24;border-color:#fff}
 </style>
 </head>
 <body>
@@ -115,222 +122,10 @@ textarea.in{padding:10px 14px;min-height:96px;resize:vertical}
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="modal" hidden></div>
 
-<script>
-(function(){
-var KEY='kotha_demo_v1';
-var AREAS=['ধানমন্ডি','উত্তরা','মিরপুর','গুলশান','মোহাম্মদপুর','বনানী','বাড্ডা','মতিঝিল'];
-var INTS=['বই পড়া','ভ্রমণ','রান্না','ক্রিকেট','গান','সিনেমা','ফটোগ্রাফি','ফুটবল'];
-var REASONS=['ভুয়া প্রোফাইল মনে হচ্ছে','হয়রানি বা বিরক্ত করছে','অশালীন ছবি বা কথা','প্রতারণা বা টাকা চাইছে','অন্য কারণ'];
-var PEOPLE=[
- {id:'p1',name:'নবনীতা',g:'f',age:24,area:'ধানমন্ডি',ints:['বই পড়া','গান','ভ্রমণ'],bio:'বই আর চায়ের কাপ হলে আমার দিন ভালো যায়।',ver:true,hue:150},
- {id:'p2',name:'সাদিয়া',g:'f',age:26,area:'উত্তরা',ints:['রান্না','সিনেমা'],bio:'নতুন রেসিপি বানাতে আর পুরোনো সিনেমা দেখতে ভালোবাসি।',ver:true,hue:20},
- {id:'p3',name:'তানিয়া',g:'f',age:22,area:'মিরপুর',ints:['ফটোগ্রাফি','ভ্রমণ'],bio:'ক্যামেরা হাতে ঘুরে বেড়াতে পছন্দ করি।',ver:false,hue:200},
- {id:'p4',name:'ফারজানা',g:'f',age:28,area:'গুলশান',ints:['বই পড়া','সিনেমা','গান'],bio:'কাজের ফাঁকে গান শুনি, ছুটির দিনে বই পড়ি।',ver:true,hue:300},
- {id:'p5',name:'মীম',g:'f',age:23,area:'বাড্ডা',ints:['ক্রিকেট','ফুটবল','গান'],bio:'খেলার দিনে টিভির সামনে থেকে নড়ি না।',ver:false,hue:50},
- {id:'p6',name:'রুমানা',g:'f',age:25,area:'মোহাম্মদপুর',ints:['রান্না','ভ্রমণ'],bio:'নতুন জায়গার খাবার চেখে দেখাই আমার শখ।',ver:true,hue:340},
- {id:'p7',name:'আরিফ',g:'m',age:27,area:'ধানমন্ডি',ints:['ক্রিকেট','গান','বই পড়া'],bio:'অফিসের পর ক্রিকেট আর গিটার নিয়ে সময় কাটে।',ver:true,hue:210},
- {id:'p8',name:'রাকিব',g:'m',age:25,area:'মিরপুর',ints:['ফুটবল','সিনেমা'],bio:'ফুটবল আর মুভি নাইট আমার প্রিয়।',ver:true,hue:130},
- {id:'p9',name:'সাকিব',g:'m',age:29,area:'উত্তরা',ints:['ভ্রমণ','ফটোগ্রাফি'],bio:'সুযোগ পেলেই ব্যাগ গুছিয়ে বেরিয়ে পড়ি।',ver:false,hue:30},
- {id:'p10',name:'তানভীর',g:'m',age:30,area:'বনানী',ints:['বই পড়া','রান্না'],bio:'সপ্তাহান্তে রান্না করি আর বই পড়ি।',ver:true,hue:270},
- {id:'p11',name:'ইমরান',g:'m',age:26,area:'মতিঝিল',ints:['গান','ক্রিকেট'],bio:'গান শুনতে শুনতে হাঁটতে ভালো লাগে।',ver:false,hue:180},
- {id:'p12',name:'নাঈম',g:'m',age:24,area:'বাড্ডা',ints:['ফটোগ্রাফি','সিনেমা','ফুটবল'],bio:'ছবি তুলি, গল্প শুনি।',ver:true,hue:90}
-];
-var REPLY={
- f:['ধন্যবাদ, আপনার সাথে কথা বলে ভালো লাগছে।','আপনি কোন এলাকায় থাকেন?','আমারও এটা পছন্দ। আর কী করতে ভালো লাগে?','একটু পরে আবার কথা বলি?'],
- m:['আপনার মেসেজ পেয়ে ভালো লাগলো।','আপনার দিন কেমন কাটছে?','বাহ, এটা তো মজার! আর কী পছন্দ করেন?','আজ একটু ব্যস্ত, পরে আবার কথা হবে।']
-};
-function fresh(){return {accounts:{},code:'',codeAt:0,tries:0,step:'phone',phone:'',me:null,tab:'find',f:{min:18,max:45,area:'',int:''},chats:{},likes:[],blocked:[],reports:[],open:null,rc:{}}}
-function load(){try{var r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
-var S=load()||fresh();
-if(!S.accounts)S.accounts={};
-function save(){try{if(S.phone&&S.me){S.accounts[S.phone]={me:S.me,chats:S.chats,likes:S.likes,blocked:S.blocked,reports:S.reports,rc:S.rc,f:S.f}}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function enter(){
-  var acc=S.accounts[S.phone];
-  if(acc){S.me=acc.me;S.chats=acc.chats;S.likes=acc.likes;S.blocked=acc.blocked;S.reports=acc.reports;S.rc=acc.rc||{};if(acc.f)S.f=acc.f;S.step='app';S.tab='find';save();render();toast('স্বাগতম, আবার দেখা হলো');return}
-  S.me=null;S.chats={};S.likes=[];S.blocked=[];S.reports=[];S.rc={};S.step='setup';save();render();
-}
-function newCode(){S.code=String(1000+Math.floor(Math.random()*9000));S.codeAt=Date.now();S.tries=0}
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function bn(n){return String(n).replace(/\d/g,function(d){return '০১২৩৪৫৬৭৮৯'[d]})}
-function en(s){return String(s).replace(/[০-৯]/g,function(d){return '০১২৩৪৫৬৭৮৯'.indexOf(d)})}
-function person(id){for(var i=0;i<PEOPLE.length;i++)if(PEOPLE[i].id===id)return PEOPLE[i];return null}
-function fmt(t){try{return bn(new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}catch(e){return ''}}
-function avatar(p,cls){return '<div class="av '+(cls||'')+'" aria-hidden="true" style="background:hsl('+p.hue+' 45% 88%);color:hsl('+p.hue+' 55% 24%)">'+esc(p.name.charAt(0))+'</div>'}
-var VER='<span class="ver"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5"/><path d="m4.2 7.2 2 2 3.6-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>ছবি যাচাইকৃত</span>';
-var LOGO='<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#0F6B4F"/><path d="M10 12.5C10 11.1 11.1 10 12.5 10h11c1.4 0 2.5 1.1 2.5 2.5v7c0 1.4-1.1 2.5-2.5 2.5H18l-4 3.5V22h-1.5C11.1 22 10 20.9 10 19.5v-7Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-var DEMO='<div class="demo">এটি একটি ডেমো। প্রোফাইলগুলো নমুনা এবং মেসেজের উত্তর স্বয়ংক্রিয়। আসল মানুষের সাথে কথা বলতে সার্ভার ও ডেটাবেস লাগবে।</div>';
-
-var app=document.getElementById('app');
-function toast(t){var el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){el.hidden=true},2800)}
-
-function head(){
-  return '<div class="top"><div class="brand">'+LOGO+'কথা</div>'+
-   (S.step==='app'?'<nav class="tabs" aria-label="প্রধান মেনু">'+
-    tabBtn('find','খুঁজুন')+tabBtn('chats','চ্যাট'+(unread()?' ('+bn(unread())+')':''))+tabBtn('me','আমার প্রোফাইল')+'</nav>':'')+'</div>';
-}
-function tabBtn(k,l){return '<button class="tab" data-act="tab" data-v="'+k+'"'+(S.tab===k?' aria-current="page"':'')+'>'+l+'</button>'}
-function unread(){var n=0;for(var k in S.chats){if(S.blocked.indexOf(k)>-1)continue;var c=S.chats[k];if(c.length&&c[c.length-1].f==='t'&&S.rc[k]!==c.length)n++}return n}
-
-function render(){
-  var h=head()+DEMO;
-  if(S.step==='phone')h+=phoneView();
-  else if(S.step==='code')h+=codeView();
-  else if(S.step==='setup')h+=setupView();
-  else h+=S.tab==='find'?findView():S.tab==='chats'?chatsView():meView();
-  app.innerHTML=h;
-  if(S.step==='app'&&S.tab==='find')results();
-  if(S.step==='app'&&S.tab==='chats'){thread();var m=document.getElementById('msgs');if(m)m.scrollTop=m.scrollHeight}
-}
-
-function phoneView(){return '<form class="card narrow" data-form="phone" novalidate><h1 class="big" style="font-size:30px">আপনার মোবাইল নম্বর দিন</h1><p class="note">শুধু নম্বর দিন, কোড বা পাসওয়ার্ড লাগবে না। নতুন নম্বর হলে প্রোফাইল বানাতে হবে, আগের নম্বর হলে সরাসরি ঢুকে যাবেন।</p><div class="field"><label for="ph">মোবাইল নম্বর</label><div class="row"><span class="prefix">+৮৮০</span><input class="in" id="ph" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="'+esc(S.phone)+'"></div><div class="err" id="e" role="alert"></div></div><button class="btn" type="submit">ঢুকুন</button></form>'}
-function codeView(){return '<form class="card narrow" data-form="code" novalidate><h1 class="big" style="font-size:30px">কোড লিখুন</h1><p class="note">০'+bn(S.phone.slice(1))+' নম্বরে চার সংখ্যার কোড পাঠানো হয়েছে। কোডটি ৫ মিনিট পর্যন্ত চলবে।</p><div class="demo" style="margin:0">ডেমো এসএমএস: আপনার কোড <b>'+bn(S.code)+'</b>। আসল সাইটে এটা আপনার ফোনে এসএমএস হয়ে আসবে।</div><div class="field"><label for="cd">যাচাইকরণ কোড</label><input class="in" id="cd" inputmode="numeric" maxlength="4" autocomplete="one-time-code"><div class="err" id="e" role="alert"></div></div><button class="btn" type="submit">যাচাই করুন</button><div class="row" style="flex-wrap:wrap"><button class="link" type="button" data-act="resend">আবার কোড পাঠান</button><button class="link" type="button" data-act="back-phone">নম্বর বদলান</button></div></form>'}
-function setupView(){
-  var a=AREAS.map(function(x){return '<option>'+x+'</option>'}).join('');
-  var c=INTS.map(function(x,i){return '<label class="chip"><input type="checkbox" name="int" value="'+x+'">'+x+'</label>'}).join('');
-  return '<form class="card narrow" data-form="setup" novalidate><h1 class="big" style="font-size:30px">প্রোফাইল বানান</h1>'+
-  '<div class="field"><label for="nm">নাম বা ডাকনাম</label><input class="in" id="nm" maxlength="24" autocomplete="given-name"></div>'+
-  '<fieldset style="border:0;padding:0;margin:0" class="field"><legend class="legend">আপনি</legend><div class="chips"><label class="chip"><input type="radio" name="g" value="m">ছেলে</label><label class="chip"><input type="radio" name="g" value="f">মেয়ে</label></div></fieldset>'+
-  '<div class="field"><label for="ag">বয়স</label><input class="in" id="ag" type="number" min="18" max="70" inputmode="numeric" placeholder="১৮ বা তার বেশি"></div>'+
-  '<div class="field"><label for="ar">এলাকা</label><select class="in" id="ar">'+a+'</select></div>'+
-  '<fieldset style="border:0;padding:0;margin:0" class="field"><legend class="legend">আগ্রহ</legend><div class="chips">'+c+'</div></fieldset>'+
-  '<div class="field"><label for="bi">নিজের সম্পর্কে দু-এক লাইন</label><textarea class="in" id="bi" maxlength="140"></textarea></div>'+
-  '<p class="note">আসল অ্যাপে এখানে সেলফি দিয়ে ছবি যাচাই করা হবে। এই ডেমোতে ছবির বদলে নামের প্রথম অক্ষর দেখানো হয়।</p>'+
-  '<div class="err" id="e" role="alert"></div><button class="btn" type="submit">প্রোফাইল তৈরি করুন</button></form>';
-}
-
-function findView(){
-  var f=S.f;
-  var ar='<option value="">সব এলাকা</option>'+AREAS.map(function(x){return '<option'+(f.area===x?' selected':'')+'>'+x+'</option>'}).join('');
-  var it='<option value="">সব আগ্রহ</option>'+INTS.map(function(x){return '<option'+(f.int===x?' selected':'')+'>'+x+'</option>'}).join('');
-  var rule=S.me.g==='m'?'<p class="note" style="margin-bottom:16px">মেয়েদের নিরাপত্তার জন্য মেয়েরা আগে মেসেজ করলে তবেই কথা শুরু হয়। আপনি প্রোফাইল পছন্দ করে রাখতে পারেন।</p>':'';
-  return '<div class="sec"><h1 style="font-size:30px">'+(S.me.g==='m'?'মেয়েদের প্রোফাইল':'ছেলেদের প্রোফাইল')+'</h1>'+rule+
-  '<div class="filters"><div class="field"><label for="fmin">বয়স (থেকে)</label><input class="in" id="fmin" type="number" min="18" max="70" value="'+f.min+'"></div>'+
-  '<div class="field"><label for="fmax">বয়স (পর্যন্ত)</label><input class="in" id="fmax" type="number" min="18" max="70" value="'+f.max+'"></div>'+
-  '<div class="field"><label for="far">এলাকা</label><select class="in" id="far">'+ar+'</select></div>'+
-  '<div class="field"><label for="fint">আগ্রহ</label><select class="in" id="fint">'+it+'</select></div></div>'+
-  '<div id="res" class="grid"></div></div>';
-}
-function results(){
-  var el=document.getElementById('res');if(!el)return;
-  var want=S.me.g==='m'?'f':'m',f=S.f;
-  var list=PEOPLE.filter(function(p){
-    return p.g===want&&S.blocked.indexOf(p.id)<0&&p.age>=f.min&&p.age<=f.max&&(!f.area||p.area===f.area)&&(!f.int||p.ints.indexOf(f.int)>-1);
-  });
-  if(!list.length){el.innerHTML='<div class="empty card" style="grid-column:1/-1">এই ফিল্টারে কাউকে পাওয়া যায়নি। বয়সের সীমা বাড়ান বা এলাকা বদলে দেখুন।</div>';return}
-  el.innerHTML=list.map(function(p){
-    var has=!!S.chats[p.id],liked=S.likes.indexOf(p.id)>-1,act;
-    if(has)act='<button class="btn sm" data-act="openchat" data-id="'+p.id+'">চ্যাট খুলুন</button>';
-    else if(S.me.g==='f')act='<button class="btn sm" data-act="startchat" data-id="'+p.id+'">কথা শুরু করুন</button>';
-    else act='<button class="btn sm ghost" data-act="like" data-id="'+p.id+'" aria-pressed="'+liked+'">'+(liked?'পছন্দ করেছেন':'পছন্দ করুন')+'</button>';
-    return '<article class="card prof"><div class="ph">'+avatar(p)+'<div style="min-width:0"><div class="name">'+esc(p.name)+(p.ver?VER:'')+'</div><div class="meta">'+bn(p.age)+' বছর · '+esc(p.area)+'</div></div></div>'+
-     '<p>'+esc(p.bio)+'</p><div class="chips" style="gap:6px">'+p.ints.map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
-     '<div class="acts">'+act+'<button class="btn sm warn" data-act="report" data-id="'+p.id+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+p.id+'">ব্লক</button></div></article>';
-  }).join('');
-}
-
-function chatIds(){return Object.keys(S.chats).filter(function(k){return S.blocked.indexOf(k)<0}).sort(function(a,b){var x=S.chats[a],y=S.chats[b];return y[y.length-1].t-x[x.length-1].t})}
-function chatsView(){
-  var ids=chatIds();
-  if(!ids.length)return '<div class="card empty">'+(S.me.g==='m'?'এখনো কেউ মেসেজ করেননি। মেয়েরা আগে মেসেজ করলে এখানে দেখা যাবে।':'এখনো কোনো কথা শুরু হয়নি। "খুঁজুন" থেকে কাউকে বেছে নিন।')+'</div>';
-  if(!S.open||ids.indexOf(S.open)<0)S.open=window.innerWidth>720?ids[0]:null;
-  var list=ids.map(function(id){var p=person(id),c=S.chats[id],l=c[c.length-1];
-    return '<button class="citem" data-act="openchat" data-id="'+id+'"'+(S.open===id?' aria-current="true"':'')+'>'+avatar(p,'sm')+'<span class="t"><b>'+esc(p.name)+'</b><span class="last">'+esc(l.x)+'</span></span></button>'}).join('');
-  return '<div class="chatwrap'+(S.open?' open':'')+'"><div class="clist">'+list+'</div><div class="thread" id="thread"></div></div>';
-}
-function thread(){
-  var el=document.getElementById('thread');if(!el||!S.open)return;
-  var p=person(S.open),c=S.chats[S.open]||[];S.rc[S.open]=c.length;save();
-  var canSend=true;
-  el.innerHTML='<div class="th"><button class="btn sm ghost back" data-act="backlist">‹ ফিরুন</button>'+avatar(p,'sm')+'<div class="grow"><b>'+esc(p.name)+'</b><div class="meta">'+esc(p.area)+(p.ver?' · যাচাইকৃত':'')+'</div></div><button class="btn sm warn" data-act="report" data-id="'+p.id+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+p.id+'">ব্লক</button></div>'+
-   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+c.map(function(m){return '<div class="m '+(m.f==='me'?'me':'them')+'">'+esc(m.x)+'<small>'+fmt(m.t)+'</small></div>'}).join('')+'</div>'+
-   '<form class="sendf" data-form="send"><label for="msg" style="position:absolute;left:-9999px">মেসেজ লিখুন</label><input class="in" id="msg" autocomplete="off" placeholder="একটা মেসেজ লিখুন…" maxlength="500"><button class="btn" type="submit">পাঠান</button></form>';
-  var m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
-}
-function meView(){
-  var m=S.me;
-  return '<div class="card narrow" style="margin-top:0"><div class="ph"><div class="av" style="background:var(--accent-soft);color:var(--accent-text)" aria-hidden="true">'+esc(m.name.charAt(0))+'</div><div><div class="name">'+esc(m.name)+'</div><div class="meta">'+bn(m.age)+' বছর · '+esc(m.area)+' · '+(m.g==='m'?'ছেলে':'মেয়ে')+'</div></div></div>'+
-  '<p>'+esc(m.bio||'কোনো পরিচিতি লেখা হয়নি।')+'</p><div class="chips" style="gap:6px">'+m.ints.map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
-  '<p class="note">ছবি যাচাই: আসল অ্যাপে সেলফি দিয়ে হবে। নম্বর: ০'+bn(S.phone.slice(1))+'</p>'+
-  '<p class="note">ব্লক করা: '+bn(S.blocked.length)+' জন · রিপোর্ট: '+bn(S.reports.length)+'টি</p>'+
-  '<div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="reset">বের হন</button><button class="btn warn" data-act="delacc">অ্যাকাউন্ট মুছুন</button></div></div>';
-}
-
-function modal(html){var m=document.getElementById('modal');m.innerHTML='<div class="overlay" data-act="mclose"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mt">'+html+'</div></div>';m.hidden=false;var f=m.querySelector('button,input');if(f)f.focus()}
-function mclose(){var m=document.getElementById('modal');m.hidden=true;m.innerHTML=''}
-
-function startChat(id){
-  var p=person(id);if(!S.chats[id])S.chats[id]=[{f:'me',x:'আসসালামু আলাইকুম, '+p.name+'। কেমন আছেন?',t:Date.now()}];
-  S.open=id;S.tab='chats';save();render();reply(id);
-}
-function reply(id){
-  var p=person(id);
-  setTimeout(function(){
-    if(S.blocked.indexOf(id)>-1||!S.chats[id])return;
-    var c=S.chats[id],n=c.filter(function(m){return m.f==='t'}).length,arr=REPLY[p.g];
-    c.push({f:'t',x:arr[n%arr.length],t:Date.now()});save();
-    if(S.step==='app'&&S.tab==='chats'&&S.open===id){thread();}else{var tb=document.querySelector('[data-v="chats"]');if(tb)render()}
-  },1300);
-}
-
-document.addEventListener('click',function(e){
-  var t=e.target.closest('[data-act]');if(!t)return;
-  var a=t.getAttribute('data-act'),id=t.getAttribute('data-id');
-  if(a==='mclose'){if(e.target!==t)return;mclose();return}
-  if(a==='mcancel'){mclose();return}
-  if(a==='tab'){S.tab=t.getAttribute('data-v');save();render();return}
-  if(a==='back-phone'){S.step='phone';save();render();return}
-  if(a==='startchat'){startChat(id);return}
-  if(a==='openchat'){S.open=id;S.tab='chats';save();render();return}
-  if(a==='backlist'){S.open=null;render();return}
-  if(a==='like'){var i=S.likes.indexOf(id);if(i>-1)S.likes.splice(i,1);else{S.likes.push(id);toast('পছন্দ করে রাখা হয়েছে')}save();results();return}
-  if(a==='block'){var p=person(id);modal('<h2 id="mt" style="font-size:22px">'+esc(p.name)+'কে ব্লক করবেন?</h2><p>ব্লক করলে তাঁর প্রোফাইল আর চ্যাট আপনার কাছে দেখা যাবে না।</p><div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="doblock" data-id="'+id+'">ব্লক করুন</button><button class="btn ghost" data-act="mcancel">বাতিল</button></div>');return}
-  if(a==='doblock'){if(S.blocked.indexOf(id)<0)S.blocked.push(id);if(S.open===id)S.open=null;save();mclose();toast('ব্লক করা হয়েছে');render();return}
-  if(a==='report'){var q=person(id);modal('<h2 id="mt" style="font-size:22px">'+esc(q.name)+'কে রিপোর্ট করুন</h2><form data-form="report" data-id="'+id+'"><div class="opts" role="radiogroup" aria-label="কারণ">'+REASONS.map(function(r,i){return '<label class="opt"><input type="radio" name="r" value="'+r+'"'+(i===0?' checked':'')+'>'+r+'</label>'}).join('')+'</div><label class="opt" style="margin:8px 0"><input type="checkbox" id="alsob" checked style="accent-color:var(--accent);width:20px;height:20px">একই সাথে ব্লকও করুন</label><div class="row" style="flex-wrap:wrap"><button class="btn" type="submit">রিপোর্ট পাঠান</button><button class="btn ghost" type="button" data-act="mcancel">বাতিল</button></div></form>');return}
-  if(a==='resend'){if(Date.now()-S.codeAt<30000){toast('৩০ সেকেন্ড পরে আবার চেষ্টা করুন');return}newCode();save();render();toast('নতুন কোড পাঠানো হয়েছে');return}
-  if(a==='reset'||a==='delacc'){var ac=S.accounts;if(a==='delacc')delete ac[S.phone];S=fresh();S.accounts=ac;save();render();toast(a==='delacc'?'অ্যাকাউন্ট মুছে ফেলা হয়েছে':'বের হয়েছেন');return}
-});
-
-document.addEventListener('submit',function(e){
-  var f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
-  var k=f.getAttribute('data-form'),err=document.getElementById('e');
-  if(k==='phone'){
-    var v=en(document.getElementById('ph').value).replace(/[\s-]/g,'').replace(/^\+?880/,'0');
-    if(!/^01[3-9]\d{8}$/.test(v)){err.textContent='সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন ০১৭১২৩৪৫৬৭৮।';return}
-    S.phone=v;enter();return}
-  if(k==='code'){
-    var typed=en(document.getElementById('cd').value).replace(/\D/g,'');
-    if(Date.now()-S.codeAt>300000){err.textContent='কোডের মেয়াদ শেষ। "আবার কোড পাঠান" চাপুন।';return}
-    if(typed!==S.code){S.tries++;save();if(S.tries>=3){S.step='phone';save();render();toast('তিনবার ভুল হয়েছে, আবার নম্বর দিন');return}err.textContent='কোডটি মেলেনি। আর '+bn(3-S.tries)+' বার চেষ্টা করা যাবে।';return}
-    var acc=S.accounts[S.phone];
-    if(acc){S.me=acc.me;S.chats=acc.chats;S.likes=acc.likes;S.blocked=acc.blocked;S.reports=acc.reports;S.rc=acc.rc||{};if(acc.f)S.f=acc.f;S.step='app';S.tab='find';save();render();toast('স্বাগতম, আবার দেখা হলো');return}
-    S.me=null;S.chats={};S.likes=[];S.blocked=[];S.reports=[];S.rc={};S.step='setup';save();render();return}
-  if(k==='setup'){
-    var nm=document.getElementById('nm').value.trim(),g=(f.querySelector('input[name="g"]:checked')||{}).value,ag=parseInt(en(document.getElementById('ag').value),10);
-    if(!nm){err.textContent='নাম লিখুন।';return}
-    if(!g){err.textContent='ছেলে নাকি মেয়ে, বেছে নিন।';return}
-    if(!(ag>=18&&ag<=70)){err.textContent='বয়স ১৮ থেকে ৭০ এর মধ্যে দিন। এই সাইট শুধু প্রাপ্তবয়স্কদের জন্য।';return}
-    var ints=[].slice.call(f.querySelectorAll('input[name="int"]:checked')).map(function(x){return x.value});
-    S.me={name:nm,g:g,age:ag,area:document.getElementById('ar').value,ints:ints,bio:document.getElementById('bi').value.trim()};
-    if(g==='m'){var now=Date.now();S.chats={p1:[{f:'t',x:'আসসালামু আলাইকুম, আপনার প্রোফাইল দেখে কথা বলতে ইচ্ছে হলো। কেমন আছেন?',t:now-600000}],p4:[{f:'t',x:'হ্যালো! আপনিও দেখছি বই পড়তে ভালোবাসেন?',t:now-120000}]}}
-    S.step='app';S.tab='find';save();render();return}
-  if(k==='send'){
-    var inp=document.getElementById('msg'),x=inp.value.trim();if(!x||!S.open)return;
-    S.chats[S.open].push({f:'me',x:x,t:Date.now()});save();thread();document.getElementById('msg').focus();reply(S.open);return}
-  if(k==='report'){
-    var id=f.getAttribute('data-id'),r=f.querySelector('input[name="r"]:checked').value,b=document.getElementById('alsob').checked;
-    S.reports.push({id:id,r:r,t:Date.now()});
-    if(b&&S.blocked.indexOf(id)<0){S.blocked.push(id);if(S.open===id)S.open=null}
-    save();mclose();toast(b?'রিপোর্ট জমা হয়েছে এবং ব্লক করা হয়েছে':'রিপোর্ট জমা হয়েছে');render();return}
-});
-document.addEventListener('input',function(e){
-  var t=e.target,id=t.id;
-  if(id==='fmin'||id==='fmax'){var v=parseInt(en(t.value),10);if(isNaN(v))return;S.f[id==='fmin'?'min':'max']=v;save();results()}
-  else if(id==='far'){S.f.area=t.value;save();results()}
-  else if(id==='fint'){S.f.int=t.value;save();results()}
-});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.getElementById('modal').hidden)mclose()});
-render();
-})();
-</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
