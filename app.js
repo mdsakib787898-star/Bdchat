@@ -1,13 +1,11 @@
 (function(){
 var CFG=window.KOTHA_CONFIG||{};
-var AUTH=CFG.authMode==='phone'?'phone':'open';
 var AREAS=['ধানমন্ডি','উত্তরা','মিরপুর','গুলশান','মোহাম্মদপুর','বনানী','বাড্ডা','মতিঝিল','অন্য এলাকা'];
 var INTS=['বই পড়া','ভ্রমণ','রান্না','ক্রিকেট','গান','সিনেমা','ফটোগ্রাফি','ফুটবল'];
 var REASONS=['ভুয়া প্রোফাইল মনে হচ্ছে','হয়রানি বা বিরক্ত করছে','অশালীন ছবি বা কথা','প্রতারণা বা টাকা চাইছে','অন্য কারণ'];
 var S={step:'boot',phone:'',uid:null,me:null,tab:'find',f:{min:18,max:60,area:'',int:''},open:null,chats:{},msgs:[],msgsFor:null,found:[],foundLoaded:false,blocked:{},likes:{},users:{}};
 var app=document.getElementById('app');
-var auth,db,TS;
-var unsubs=[],msgUnsub=null;
+var sb,chChats=null,msgCh=null,sig={},chT=null;
 var READ={};
 try{READ=JSON.parse(localStorage.getItem('kotha_read')||'{}')}catch(e){}
 
@@ -17,29 +15,33 @@ function en(s){return String(s).replace(/[০-৯]/g,function(d){return '০১�
 function hue(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%360;return h}
 function avatar(p,cls){return '<div class="av '+(cls||'')+'" aria-hidden="true" style="background:hsl('+hue(p.id)+' 45% 88%);color:hsl('+hue(p.id)+' 55% 24%)">'+esc((p.name||'?').charAt(0))+'</div>'}
 function toast(t){var el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){el.hidden=true},3500)}
-function fbErr(e){
-  var c=(e&&e.code)||'';
-  var m={'auth/operation-not-allowed':'Firebase-এ এই লগইন পদ্ধতি চালু করা হয়নি। Authentication থেকে চালু করুন।','auth/invalid-phone-number':'নম্বরটি সঠিক নয়।','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে, একটু পরে আবার করুন।','auth/invalid-verification-code':'কোডটি ভুল।','auth/code-expired':'কোডের মেয়াদ শেষ, আবার নম্বর দিন।','auth/unauthorized-domain':'এই ওয়েবসাইটের ঠিকানা Firebase-এর Authorized domains-এ যোগ করা হয়নি।','permission-denied':'অনুমতি নেই। Firestore rules ঠিকমতো বসানো হয়েছে কিনা দেখুন।','unavailable':'ইন্টারনেট সংযোগ নেই।'};
-  return m[c]||(e&&e.message)||'কিছু একটা ভুল হয়েছে।';
+function serr(e){
+  var m=(e&&e.message)||'',c=(e&&e.code)||'';
+  if(/anonymous/i.test(m)&&/disabled|not enabled/i.test(m))return 'Supabase-এ "Allow anonymous sign-ins" চালু করা হয়নি। SETUP.txt-এর ধাপ ২ দেখুন।';
+  if(c==='42501'||/row-level security|permission denied/i.test(m))return 'অনুমতি নেই। schema.sql ঠিকমতো চালানো হয়েছে কিনা দেখুন।';
+  if(/failed to fetch|networkerror|network request/i.test(m))return 'ইন্টারনেট সংযোগ নেই।';
+  if(c==='23505')return 'এটা আগে থেকেই আছে।';
+  return m||'কিছু একটা ভুল হয়েছে।';
 }
-function fail(e){try{console.error(e)}catch(x){}toast(fbErr(e))}
+function fail(e){try{console.error(e)}catch(x){}toast(serr(e))}
+function q(b){return Promise.resolve(b).then(function(r){if(r&&r.error)throw r.error;return r})}
 function cid(a,b){return [a,b].sort().join('_')}
 function otherOf(id){var p=id.split('_');return p[0]===S.uid?p[1]:p[0]}
-function ms(t){return t&&t.toMillis?t.toMillis():0}
+function ms(t){return t?new Date(t).getTime():0}
 function fmt(d){try{return bn(d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))}catch(e){return ''}}
+function unknownUser(uid){return {id:uid,name:'ব্যবহারকারী',age:0,area:'',ints:[],bio:'',g:'m'}}
 function getUser(uid){
   if(S.users[uid])return Promise.resolve(S.users[uid]);
-  return db.collection('users').doc(uid).get().then(function(s){
-    var u=s.exists?Object.assign({id:uid},s.data()):{id:uid,name:'ব্যবহারকারী',age:0,area:'',ints:[],bio:'',g:'m'};
-    S.users[uid]=u;return u;
-  }).catch(function(){return {id:uid,name:'ব্যবহারকারী',age:0,area:'',ints:[],bio:'',g:'m'}});
+  return q(sb.from('profiles').select('*').eq('id',uid).maybeSingle()).then(function(r){
+    var u=r.data?r.data:unknownUser(uid);S.users[uid]=u;return u;
+  }).catch(function(){return unknownUser(uid)});
 }
 var VER='<span class="ver"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5"/><path d="m4.2 7.2 2 2 3.6-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>ছবি যাচাইকৃত</span>';
 var LOGO='<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#0F6B4F"/><path d="M10 12.5C10 11.1 11.1 10 12.5 10h11c1.4 0 2.5 1.1 2.5 2.5v7c0 1.4-1.1 2.5-2.5 2.5H18l-4 3.5V22h-1.5C11.1 22 10 20.9 10 19.5v-7Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 
 /* ---------- মডাল ---------- */
 function modal(html){var m=document.getElementById('modal');m.innerHTML='<div class="overlay" data-act="mclose"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mt">'+html+'</div></div>';m.hidden=false;var f=m.querySelector('button,input');if(f)f.focus()}
-function mclose(){var m=document.getElementById('modal');m.hidden=true;m.innerHTML=''}
+function mclose(){var m=document.getElementById('modal');m.hidden=true;m.innerHTML='';m.removeAttribute('data-call')}
 
 /* ---------- ভিউ ---------- */
 function tabBtn(k,l){return '<button class="tab" data-act="tab" data-v="'+k+'"'+(S.tab===k?' aria-current="page"':'')+'>'+l+'</button>'}
@@ -53,7 +55,6 @@ function render(){
   var h=head();
   if(S.step==='boot')h+='<div class="card empty">লোড হচ্ছে…</div>';
   else if(S.step==='phone')h+=phoneView();
-  else if(S.step==='code')h+=codeView();
   else if(S.step==='setup')h+=setupView();
   else h+=S.tab==='find'?findView():S.tab==='chats'?chatsView():meView();
   app.innerHTML=h;
@@ -61,8 +62,7 @@ function render(){
   if(S.step==='app'&&S.tab==='chats'){refreshList();ensureMsgs();thread()}
 }
 
-function phoneView(){return '<form class="card narrow" data-form="phone" novalidate><h1 class="big" style="font-size:30px">আপনার মোবাইল নম্বর দিন</h1><p class="note">'+(AUTH==='phone'?'নম্বরে একটা কোড যাবে, সেটা দিয়ে ঢুকবেন।':'শুধু নম্বর দিন, কোড বা পাসওয়ার্ড লাগবে না।')+'</p><div class="field"><label for="ph">মোবাইল নম্বর</label><div class="row"><span class="prefix">+৮৮০</span><input class="in" id="ph" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="'+esc(S.phone)+'"></div><div class="err" id="e" role="alert"></div></div><button class="btn" id="go" type="submit">'+(AUTH==='phone'?'কোড পাঠান':'ঢুকুন')+'</button><div id="rc"></div></form>'}
-function codeView(){return '<form class="card narrow" data-form="code" novalidate><h1 class="big" style="font-size:30px">কোড লিখুন</h1><p class="note">০'+bn(S.phone.slice(1))+' নম্বরে ছয় সংখ্যার কোড পাঠানো হয়েছে।</p><div class="field"><label for="cd">যাচাইকরণ কোড</label><input class="in" id="cd" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="err" id="e" role="alert"></div></div><button class="btn" type="submit">যাচাই করুন</button><button class="link" type="button" data-act="back-phone">নম্বর বদলান</button></form>'}
+function phoneView(){return '<form class="card narrow" data-form="phone" novalidate><h1 class="big" style="font-size:30px">আপনার মোবাইল নম্বর দিন</h1><p class="note">শুধু নম্বর দিন, কোড বা পাসওয়ার্ড লাগবে না।</p><div class="field"><label for="ph">মোবাইল নম্বর</label><div class="row"><span class="prefix">+৮৮০</span><input class="in" id="ph" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" value="'+esc(S.phone)+'"></div><div class="err" id="e" role="alert"></div></div><button class="btn" id="go" type="submit">ঢুকুন</button></form>'}
 function setupView(){
   var a=AREAS.map(function(x){return '<option>'+x+'</option>'}).join('');
   var c=INTS.map(function(x){return '<label class="chip"><input type="checkbox" name="int" value="'+x+'">'+x+'</label>'}).join('');
@@ -92,9 +92,8 @@ function findView(){
 function loadFound(){
   S.foundLoaded=false;
   var want=S.me.g==='m'?'f':'m';
-  db.collection('users').where('g','==',want).limit(60).get().then(function(qs){
-    S.found=qs.docs.map(function(d){return Object.assign({id:d.id},d.data())}).filter(function(u){return u.id!==S.uid});
-    S.found.forEach(function(u){S.users[u.id]=u});
+  q(sb.from('profiles').select('*').eq('g',want).neq('id',S.uid).limit(60)).then(function(r){
+    S.found=r.data||[];S.found.forEach(function(u){S.users[u.id]=u});
     S.foundLoaded=true;if(S.step==='app'&&S.tab==='find')results();
   }).catch(function(e){S.foundLoaded=true;fail(e);if(S.tab==='find')results()});
 }
@@ -130,17 +129,24 @@ function refreshList(){
   el.innerHTML=ids.map(function(id){var c=S.chats[id],p=S.users[otherOf(id)]||{id:otherOf(id),name:'…'};
     return '<button class="citem" data-act="openchat" data-id="'+id+'"'+(S.open===id?' aria-current="true"':'')+'>'+avatar(p,'sm')+'<span class="t"><b>'+esc(p.name)+'</b><span class="last">'+esc(c.lastText)+'</span></span></button>'}).join('');
 }
+function mm(r){return {id:r.id,from:r.sender,x:r.body,t:r.created_at}}
+function addMsg(m){
+  if(S.msgs.some(function(x){return x.id===m.id}))return;
+  S.msgs.push(m);S.msgs.sort(function(a,b){return ms(a.t)-ms(b.t)});
+  if(S.tab==='chats'){thread();markRead(S.open)}
+}
 function ensureMsgs(){
-  if(!S.open){return}
-  if(S.msgsFor===S.open&&msgUnsub)return;
-  if(msgUnsub){msgUnsub();msgUnsub=null}
-  S.msgsFor=S.open;S.msgs=[];
-  var id=S.open;
-  msgUnsub=db.collection('chats').doc(id).collection('messages').orderBy('t').onSnapshot(function(qs){
+  if(!S.open)return;
+  if(S.msgsFor===S.open&&msgCh)return;
+  if(msgCh){sb.removeChannel(msgCh);msgCh=null}
+  var id=S.open;S.msgsFor=id;S.msgs=[];
+  msgCh=sb.channel('msgs-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'chat_id=eq.'+id},function(p){if(S.open===id)addMsg(mm(p.new))}).subscribe();
+  q(sb.from('messages').select('*').eq('chat_id',id).order('created_at')).then(function(r){
     if(S.open!==id)return;
-    S.msgs=qs.docs.map(function(d){return d.data({serverTimestamps:'estimate'})});
+    var have=S.msgs;S.msgs=(r.data||[]).map(mm);
+    have.forEach(function(m){if(!S.msgs.some(function(x){return x.id===m.id}))S.msgs.push(m)});
     thread();markRead(id);
-  },fail);
+  }).catch(fail);
 }
 function thread(){
   var el=document.getElementById('thread');if(!el)return;
@@ -149,7 +155,7 @@ function thread(){
   var old=document.getElementById('msg'),val=old?old.value:'',had=old&&document.activeElement===old;
   el.innerHTML='<div class="th"><button class="btn sm ghost back" data-act="backlist">‹ ফিরুন</button>'+avatar(p,'sm')+'<div class="grow"><b>'+esc(p.name)+'</b><div class="meta">'+esc(p.area||'')+(p.ver?' · যাচাইকৃত':'')+'</div></div>'+
    '<button class="btn sm ghost" data-act="call">ভিডিও কল</button><button class="btn sm warn" data-act="report" data-id="'+oid+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+oid+'">ব্লক</button></div>'+
-   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+S.msgs.map(function(m){var d=m.t&&m.t.toDate?m.t.toDate():new Date();return '<div class="m '+(m.from===S.uid?'me':'them')+'">'+esc(m.x)+'<small>'+fmt(d)+'</small></div>'}).join('')+'</div>'+
+   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+S.msgs.map(function(m){return '<div class="m '+(m.from===S.uid?'me':'them')+'">'+esc(m.x)+'<small>'+fmt(new Date(m.t))+'</small></div>'}).join('')+'</div>'+
    (locked?'<div class="lock">এই চ্যাটে আর মেসেজ পাঠানো যাবে না।</div>':'<form class="sendf" data-form="send"><label for="msg" style="position:absolute;left:-9999px">মেসেজ লিখুন</label><input class="in" id="msg" autocomplete="off" placeholder="একটা মেসেজ লিখুন…" maxlength="500"><button class="btn" type="submit">পাঠান</button></form>');
   var m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
   var n=document.getElementById('msg');if(n){n.value=val;if(had)n.focus()}
@@ -158,58 +164,82 @@ function meView(){
   var m=S.me;
   return '<div class="card narrow" style="margin-top:0"><div class="ph"><div class="av" style="background:var(--accent-soft);color:var(--accent-text)" aria-hidden="true">'+esc(m.name.charAt(0))+'</div><div><div class="name">'+esc(m.name)+'</div><div class="meta">'+bn(m.age)+' বছর · '+esc(m.area)+' · '+(m.g==='m'?'ছেলে':'মেয়ে')+'</div></div></div>'+
   '<p>'+esc(m.bio||'কোনো পরিচিতি লেখা হয়নি।')+'</p><div class="chips" style="gap:6px">'+(m.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
-  (AUTH==='open'?'<p class="note">আপনি কোড ছাড়া ঢুকেছেন। এই ব্রাউজারের তথ্য মুছে গেলে বা অন্য ফোনে খুললে এই অ্যাকাউন্ট ফিরে পাওয়া যাবে না।</p>':'')+
+  '<p class="note">আপনি কোড ছাড়া ঢুকেছেন। এই ব্রাউজারের তথ্য মুছে গেলে বা অন্য ফোনে খুললে এই অ্যাকাউন্ট ফিরে পাওয়া যাবে না।</p>'+
   '<p class="note">ব্লক করা: '+bn(Object.keys(S.blocked).length)+' জন</p>'+
-  '<div class="row" style="flex-wrap:wrap">'+(AUTH==='phone'?'<button class="btn ghost" data-act="logout">বের হন</button>':'')+'<button class="btn warn" data-act="delacc">অ্যাকাউন্ট মুছুন</button></div></div>';
+  '<div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="delacc">অ্যাকাউন্ট মুছুন</button></div></div>';
 }
 
 /* ---------- ডেটা ---------- */
-function stopAll(){unsubs.forEach(function(u){try{u()}catch(e){}});unsubs=[];if(msgUnsub){msgUnsub();msgUnsub=null}S.msgsFor=null}
+function stopAll(){
+  if(chChats){sb.removeChannel(chChats);chChats=null}
+  if(msgCh){sb.removeChannel(msgCh);msgCh=null}
+  S.msgsFor=null;
+  Object.keys(sig).forEach(function(k){sb.removeChannel(sig[k])});sig={};
+}
+function chatRow(r){return {members:[r.a,r.b],blockedBy:r.blocked_by||[],lastText:r.last_text,lastFrom:r.last_from,lastAt:r.last_at,startedBy:r.started_by}}
+function fetchChats(){
+  return q(sb.from('chats').select('*').or('a.eq.'+S.uid+',b.eq.'+S.uid)).then(function(r){
+    var c={};(r.data||[]).forEach(function(x){c[x.id]=chatRow(x)});S.chats=c;
+    return Promise.all(Object.keys(c).map(function(id){return getUser(otherOf(id))}));
+  }).then(function(){
+    Object.keys(S.chats).forEach(ensureSig);
+    if(S.step!=='app')return;
+    updTabs();
+    if(S.tab==='chats'){refreshList();if(S.open)thread();else if(window.innerWidth>720)render()}
+    if(S.tab==='find')results();
+  }).catch(fail);
+}
+function chatsChanged(){clearTimeout(chT);chT=setTimeout(fetchChats,150)}
+function loadMeta(){
+  q(sb.from('blocks').select('other').eq('owner',S.uid)).then(function(r){S.blocked={};(r.data||[]).forEach(function(x){S.blocked[x.other]=true});if(S.tab==='find')results()}).catch(fail);
+  q(sb.from('likes').select('other').eq('owner',S.uid)).then(function(r){S.likes={};(r.data||[]).forEach(function(x){S.likes[x.other]=true});if(S.tab==='find')results()}).catch(fail);
+}
 function enterApp(){
   stopAll();S.step='app';S.tab='find';S.open=null;
-  unsubs.push(db.collection('chats').where('members','array-contains',S.uid).onSnapshot(function(qs){
-    var c={};qs.forEach(function(d){c[d.id]=d.data()});S.chats=c;
-    Promise.all(Object.keys(c).map(function(id){return getUser(otherOf(id))})).then(function(){
-      Object.keys(c).forEach(function(id){handleCall(id,c[id])});
-      if(S.step!=='app')return;
-      updTabs();
-      if(S.tab==='chats'){refreshList();if(S.open)thread();else if(window.innerWidth>720){render()}}
-      if(S.tab==='find')results();
-    });
-  },fail));
-  unsubs.push(db.collection('users').doc(S.uid).collection('blocked').onSnapshot(function(qs){S.blocked={};qs.forEach(function(d){S.blocked[d.id]=true});if(S.tab==='find')results()},fail));
-  unsubs.push(db.collection('users').doc(S.uid).collection('likes').onSnapshot(function(qs){S.likes={};qs.forEach(function(d){S.likes[d.id]=true});if(S.tab==='find')results()},fail));
-  loadFound();render();
+  chChats=sb.channel('chats-'+S.uid).on('postgres_changes',{event:'*',schema:'public',table:'chats'},chatsChanged).subscribe();
+  loadMeta();fetchChats();loadFound();render();
 }
 function loadMe(){
-  db.collection('users').doc(S.uid).get().then(function(s){
-    if(s.exists){S.me=Object.assign({id:S.uid},s.data());enterApp()}
+  q(sb.from('profiles').select('*').eq('id',S.uid).maybeSingle()).then(function(r){
+    if(r.data){S.me=r.data;S.users[S.uid]=r.data;enterApp()}
     else{S.step='setup';render()}
   }).catch(function(e){fail(e);S.step='phone';render()});
 }
 function startChat(pid){
-  var id=cid(S.uid,pid),ref=db.collection('chats').doc(id),p=S.users[pid]||{name:''};
+  var id=cid(S.uid,pid),p=S.users[pid]||{name:''},ab=[S.uid,pid].sort();
   var first='আসসালামু আলাইকুম, '+p.name+'। কেমন আছেন?';
-  ref.set({members:[S.uid,pid].sort(),startedBy:S.uid,blockedBy:[],lastText:'',lastFrom:S.uid,lastAt:TS()})
-   .then(function(){return ref.collection('messages').add({from:S.uid,x:first,t:TS()})})
-   .then(function(){return ref.update({lastText:first,lastFrom:S.uid,lastAt:TS()})})
+  q(sb.from('chats').insert({id:id,a:ab[0],b:ab[1],started_by:S.uid,blocked_by:[],last_text:first,last_from:S.uid}))
+   .then(function(){return q(sb.from('messages').insert({chat_id:id,sender:S.uid,body:first}))})
+   .then(function(){return fetchChats()})
    .then(function(){S.open=id;S.tab='chats';render()})
    .catch(fail);
 }
 function sendMsg(x){
-  var id=S.open,ref=db.collection('chats').doc(id);
-  return ref.collection('messages').add({from:S.uid,x:x,t:TS()}).then(function(){return ref.update({lastText:x,lastFrom:S.uid,lastAt:TS()})}).catch(fail);
+  var id=S.open;
+  return q(sb.from('messages').insert({chat_id:id,sender:S.uid,body:x}).select().single()).then(function(r){
+    addMsg(mm(r.data));
+    return q(sb.from('chats').update({last_text:x,last_from:S.uid,last_at:new Date().toISOString()}).eq('id',id));
+  }).catch(fail);
 }
 function doBlock(pid){
-  var id=cid(S.uid,pid),w=[db.collection('users').doc(S.uid).collection('blocked').doc(pid).set({t:TS()})];
-  if(S.chats[id])w.push(db.collection('chats').doc(id).update({blockedBy:firebase.firestore.FieldValue.arrayUnion(S.uid)}));
-  return Promise.all(w).then(function(){if(S.open===id){S.open=null;if(msgUnsub){msgUnsub();msgUnsub=null;S.msgsFor=null}}});
+  var id=cid(S.uid,pid);
+  return q(sb.from('blocks').upsert({owner:S.uid,other:pid})).then(function(){
+    S.blocked[pid]=true;
+    if(S.chats[id]){var cur=(S.chats[id].blockedBy||[]).filter(function(x){return x!==S.uid});cur.push(S.uid);S.chats[id].blockedBy=cur;return q(sb.from('chats').update({blocked_by:cur}).eq('id',id))}
+  }).then(function(){if(S.open===id){S.open=null;if(msgCh){sb.removeChannel(msgCh);msgCh=null;S.msgsFor=null}}});
 }
 
-/* ---------- ভিডিও কল ---------- */
-var shownCalls={};
-var pc=null,localStream=null,callId=null,callChat=null,role=null,iceUnsub=null,pendingIce=[],ringT=null;
+/* ---------- ভিডিও কল (সংযোগের খবর Supabase Realtime দিয়ে) ---------- */
+var shownCalls={},offers={},earlyIce=[];
+var pc=null,localStream=null,callId=null,callChat=null,role=null,pendingIce=[],ringT=null;
 function iceServers(){var a=[{urls:'stun:stun.l.google.com:19302'}];if(CFG.turn&&CFG.turn.urls)a.push(CFG.turn);return a}
+function ensureSig(id){
+  if(sig[id])return;
+  var ch=sb.channel('sig-'+id,{config:{broadcast:{self:false}}});
+  ch.on('broadcast',{event:'sig'},function(m){onSig(id,m.payload)}).subscribe();
+  sig[id]=ch;
+}
+function sendSig(id,p){if(sig[id])sig[id].send({type:'broadcast',event:'sig',payload:p})}
 function getMedia(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.reject({message:'ক্যামেরা চালাতে HTTPS ঠিকানা লাগে।'});
   return navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(function(s){localStream=s}).catch(function(){throw {message:'ক্যামেরা বা মাইকের অনুমতি দেওয়া হয়নি।'}});
@@ -217,69 +247,68 @@ function getMedia(){
 function showCallUI(text){
   var d=document.getElementById('callui');
   if(!d){d=document.createElement('div');d.id='callui';d.className='callui';
-    d.innerHTML='<video id="rv" autoplay playsinline></video><video id="lv" autoplay muted playsinline></video><div class="ctext" id="ctext" role="status"></div><div class="cbtns"><button class="btn sm" data-act="mute" id="bmute">মাইক বন্ধ</button><button class="btn sm" data-act="cam" id="bcam">ক্যামেরা বন্ধ</button><button class="btn sm warn" style="background:#fff" data-act="hang">কল কাটুন</button></div>';
+    d.innerHTML='<video id="rv" autoplay playsinline></video><video id="lv" autoplay muted playsinline></video><div class="ctext" id="ctext" role="status"></div><div class="cbtns"><button class="btn sm" data-act="mute">মাইক বন্ধ</button><button class="btn sm" data-act="cam">ক্যামেরা বন্ধ</button><button class="btn sm warn" style="background:#fff" data-act="hang">কল কাটুন</button></div>';
     document.body.appendChild(d)}
   document.getElementById('lv').srcObject=localStream;document.getElementById('ctext').textContent=text;
 }
 function setCallText(t){var e=document.getElementById('ctext');if(e)e.textContent=t}
 function makePC(chat){
-  pc=new RTCPeerConnection({iceServers:iceServers()});pendingIce=[];
-  pc.onicecandidate=function(e){if(e.candidate)db.collection('chats').doc(chat).collection('ice').add({from:S.uid,callId:callId,c:e.candidate.toJSON()}).catch(function(){})};
+  pc=new RTCPeerConnection({iceServers:iceServers()});
+  pc.onicecandidate=function(e){if(e.candidate)sendSig(chat,{type:'ice',callId:callId,from:S.uid,c:e.candidate.toJSON()})};
   pc.ontrack=function(e){var rv=document.getElementById('rv');if(rv&&rv.srcObject!==e.streams[0]){rv.srcObject=e.streams[0];setCallText('সংযুক্ত')}};
   pc.onconnectionstatechange=function(){if(pc&&pc.connectionState==='failed'){toast('সংযোগ হয়নি। দুজনের নেটওয়ার্ক আলাদা হলে TURN সার্ভার লাগতে পারে।');hangUp()}};
   localStream.getTracks().forEach(function(t){pc.addTrack(t,localStream)});
-  iceUnsub=db.collection('chats').doc(chat).collection('ice').onSnapshot(function(qs){qs.docChanges().forEach(function(ch){if(ch.type!=='added')return;var d=ch.doc.data();if(d.from===S.uid||d.callId!==callId)return;addIce(d.c)})});
 }
 function addIce(c){if(pc&&pc.remoteDescription&&pc.remoteDescription.type)pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(){});else pendingIce.push(c)}
 function flushIce(){var a=pendingIce;pendingIce=[];a.forEach(addIce)}
 function cleanupCall(){
   clearTimeout(ringT);
-  if(iceUnsub){iceUnsub();iceUnsub=null}
   if(pc){try{pc.close()}catch(e){}pc=null}
   if(localStream){localStream.getTracks().forEach(function(t){t.stop()});localStream=null}
   var d=document.getElementById('callui');if(d)d.remove();
   callId=null;callChat=null;role=null;pendingIce=[];
 }
-function setStatus(chat,status){return db.collection('chats').doc(chat).update({'call.status':status}).catch(function(){})}
-function hangUp(){var c=callChat;cleanupCall();if(c)setStatus(c,'ended')}
-function callErr(e){var c=callChat;cleanupCall();if(c)setStatus(c,'ended');toast(fbErr(e))}
+function hangUp(){var c=callChat,i=callId;cleanupCall();if(c)sendSig(c,{type:'end',callId:i,from:S.uid})}
+function callErr(e){var c=callChat,i=callId;cleanupCall();if(c)sendSig(c,{type:'end',callId:i,from:S.uid});toast(serr(e))}
 function startCall(){
   var id=S.open;if(!id||pc)return;
-  if((S.chats[id]&&(S.chats[id].blockedBy||[]).length)){toast('এই চ্যাটে কল করা যাবে না।');return}
+  if(S.chats[id]&&(S.chats[id].blockedBy||[]).length){toast('এই চ্যাটে কল করা যাবে না।');return}
   getMedia().then(function(){
     role='caller';callId=String(Date.now());callChat=id;showCallUI('কল করা হচ্ছে…');makePC(id);
     return pc.createOffer();
   }).then(function(o){return pc.setLocalDescription(o)}).then(function(){
     ringT=setTimeout(function(){toast('কেউ ধরেননি');hangUp()},45000);
-    return db.collection('chats').doc(id).update({call:{id:callId,from:S.uid,status:'ringing',at:Date.now(),offer:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}}});
+    sendSig(id,{type:'offer',callId:callId,from:S.uid,at:Date.now(),sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
   }).catch(callErr);
 }
-function acceptCall(id,call){
-  mclose();
+function acceptCall(id){
+  var o=offers[id];mclose();if(!o)return;
   getMedia().then(function(){
-    role='callee';callId=call.id;callChat=id;showCallUI('সংযুক্ত হচ্ছে…');makePC(id);
-    return pc.setRemoteDescription(call.offer);
+    role='callee';callId=o.callId;callChat=id;showCallUI('সংযুক্ত হচ্ছে…');makePC(id);
+    pendingIce=earlyIce.filter(function(x){return x.callId===o.callId}).map(function(x){return x.c});earlyIce=[];
+    return pc.setRemoteDescription(o.sdp);
   }).then(function(){flushIce();return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)}).then(function(){
-    return db.collection('chats').doc(id).update({'call.status':'accepted','call.answer':{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
+    sendSig(id,{type:'answer',callId:callId,from:S.uid,sdp:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
   }).catch(callErr);
 }
-function handleCall(id,c){
-  var call=c.call;
-  if(!call){if(callChat===id&&pc)cleanupCall();return}
-  if(callChat===id&&callId===call.id){
-    if(role==='caller'&&call.status==='accepted'&&call.answer&&pc&&!pc.remoteDescription){clearTimeout(ringT);pc.setRemoteDescription(call.answer).then(flushIce).catch(callErr);setCallText('সংযুক্ত হচ্ছে…')}
-    if(call.status==='ended'||call.status==='declined'){toast(call.status==='declined'?'কল ধরা হয়নি':'কল শেষ হয়েছে');cleanupCall()}
+function onSig(id,p){
+  if(!p||p.from===S.uid)return;
+  var m=document.getElementById('modal');
+  if(p.type==='offer'){
+    if(pc||Date.now()-p.at>60000||shownCalls[p.callId])return;
+    shownCalls[p.callId]=1;offers[id]=p;
+    var u=S.users[otherOf(id)]||{name:'কেউ'};
+    modal('<h2 id="mt" style="font-size:22px">'+esc(u.name)+' ভিডিও কল করছেন</h2><div class="row" style="flex-wrap:wrap"><button class="btn" data-act="accept" data-id="'+id+'">ধরুন</button><button class="btn warn" data-act="decline" data-id="'+id+'">কাটুন</button></div>');
+    m.setAttribute('data-call',p.callId);
     return;
   }
-  var m=document.getElementById('modal');
-  if(call.status==='ringing'&&call.from!==S.uid&&!pc&&Date.now()-call.at<60000){
-    if(!shownCalls[call.id]){
-      shownCalls[call.id]=1;
-      var p=S.users[call.from]||{name:'কেউ'};
-      modal('<h2 id="mt" style="font-size:22px">'+esc(p.name)+' ভিডিও কল করছেন</h2><div class="row" style="flex-wrap:wrap"><button class="btn" data-act="accept" data-id="'+id+'">ধরুন</button><button class="btn warn" data-act="decline" data-id="'+id+'">কাটুন</button></div>');
-      m.setAttribute('data-call',call.id);
-    }
-  }else if(call.status!=='ringing'&&m.getAttribute('data-call')===call.id){mclose();m.removeAttribute('data-call')}
+  if(p.type==='ice'){if(p.callId===callId&&pc)addIce(p.c);else{earlyIce.push(p);if(earlyIce.length>60)earlyIce.shift()}return}
+  if(p.type==='answer'&&callChat===id&&p.callId===callId&&role==='caller'&&pc&&!pc.remoteDescription){clearTimeout(ringT);pc.setRemoteDescription(p.sdp).then(flushIce).catch(callErr);setCallText('সংযুক্ত হচ্ছে…');return}
+  if(p.type==='decline'&&callChat===id&&p.callId===callId){toast('কল ধরা হয়নি');cleanupCall();return}
+  if(p.type==='end'){
+    if(callChat===id&&p.callId===callId){toast('কল শেষ হয়েছে');cleanupCall()}
+    if(m.getAttribute('data-call')===p.callId)mclose();
+  }
 }
 
 /* ---------- ঘটনা ---------- */
@@ -289,27 +318,24 @@ document.addEventListener('click',function(e){
   if(a==='mclose'){if(e.target!==t)return;mclose();return}
   if(a==='mcancel'){mclose();return}
   if(a==='tab'){S.tab=t.getAttribute('data-v');render();return}
-  if(a==='back-phone'){S.step='phone';render();return}
   if(a==='refresh'){loadFound();results();return}
   if(a==='startchat'){startChat(id);return}
   if(a==='openchat'){S.open=id;S.tab='chats';render();return}
-  if(a==='backlist'){S.open=null;if(msgUnsub){msgUnsub();msgUnsub=null;S.msgsFor=null}render();return}
-  if(a==='like'){var r=db.collection('users').doc(S.uid).collection('likes').doc(id);(S.likes[id]?r.delete():r.set({t:TS()}).then(function(){toast('পছন্দ করে রাখা হয়েছে')})).catch(fail);return}
+  if(a==='backlist'){S.open=null;if(msgCh){sb.removeChannel(msgCh);msgCh=null;S.msgsFor=null}render();return}
+  if(a==='like'){var lk=S.likes[id];(lk?q(sb.from('likes').delete().eq('owner',S.uid).eq('other',id)):q(sb.from('likes').upsert({owner:S.uid,other:id}))).then(function(){if(lk)delete S.likes[id];else{S.likes[id]=true;toast('পছন্দ করে রাখা হয়েছে')}results()}).catch(fail);return}
   if(a==='block'){var p=S.users[id]||{name:''};modal('<h2 id="mt" style="font-size:22px">'+esc(p.name)+'কে ব্লক করবেন?</h2><p>ব্লক করলে তাঁর প্রোফাইল আর চ্যাট আপনার কাছে দেখা যাবে না এবং তিনি মেসেজ পাঠাতে পারবেন না।</p><div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="doblock" data-id="'+id+'">ব্লক করুন</button><button class="btn ghost" data-act="mcancel">বাতিল</button></div>');return}
   if(a==='doblock'){doBlock(id).then(function(){mclose();toast('ব্লক করা হয়েছে');render()}).catch(fail);return}
-  if(a==='report'){var q=S.users[id]||{name:''};modal('<h2 id="mt" style="font-size:22px">'+esc(q.name)+'কে রিপোর্ট করুন</h2><form data-form="report" data-id="'+id+'"><div class="opts" role="radiogroup" aria-label="কারণ">'+REASONS.map(function(r,i){return '<label class="opt"><input type="radio" name="r" value="'+r+'"'+(i===0?' checked':'')+'>'+r+'</label>'}).join('')+'</div><label class="opt" style="margin:8px 0"><input type="checkbox" id="alsob" checked style="accent-color:var(--accent);width:20px;height:20px">একই সাথে ব্লকও করুন</label><div class="row" style="flex-wrap:wrap"><button class="btn" type="submit">রিপোর্ট পাঠান</button><button class="btn ghost" type="button" data-act="mcancel">বাতিল</button></div></form>');return}
+  if(a==='report'){var r=S.users[id]||{name:''};modal('<h2 id="mt" style="font-size:22px">'+esc(r.name)+'কে রিপোর্ট করুন</h2><form data-form="report" data-id="'+id+'"><div class="opts" role="radiogroup" aria-label="কারণ">'+REASONS.map(function(x,i){return '<label class="opt"><input type="radio" name="r" value="'+x+'"'+(i===0?' checked':'')+'>'+x+'</label>'}).join('')+'</div><label class="opt" style="margin:8px 0"><input type="checkbox" id="alsob" checked style="accent-color:var(--accent);width:20px;height:20px">একই সাথে ব্লকও করুন</label><div class="row" style="flex-wrap:wrap"><button class="btn" type="submit">রিপোর্ট পাঠান</button><button class="btn ghost" type="button" data-act="mcancel">বাতিল</button></div></form>');return}
   if(a==='call'){startCall();return}
   if(a==='hang'){hangUp();return}
   if(a==='mute'){if(localStream){var on=localStream.getAudioTracks().some(function(x){return x.enabled});localStream.getAudioTracks().forEach(function(x){x.enabled=!on});t.textContent=on?'মাইক চালু':'মাইক বন্ধ'}return}
   if(a==='cam'){if(localStream){var on2=localStream.getVideoTracks().some(function(x){return x.enabled});localStream.getVideoTracks().forEach(function(x){x.enabled=!on2});t.textContent=on2?'ক্যামেরা চালু':'ক্যামেরা বন্ধ'}return}
-  if(a==='accept'){var call=S.chats[id]&&S.chats[id].call;if(call)acceptCall(id,call);else mclose();return}
-  if(a==='decline'){mclose();setStatus(id,'declined');return}
-  if(a==='logout'){stopAll();auth.signOut().then(function(){S.me=null;S.uid=null;S.chats={};S.found=[];S.step='phone';render()});return}
+  if(a==='accept'){acceptCall(id);return}
+  if(a==='decline'){var o=offers[id];mclose();if(o)sendSig(id,{type:'decline',callId:o.callId,from:S.uid});return}
   if(a==='delacc'){modal('<h2 id="mt" style="font-size:22px">অ্যাকাউন্ট মুছে ফেলবেন?</h2><p>আপনার প্রোফাইল মুছে যাবে এবং আর ফিরে পাওয়া যাবে না।</p><div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="dodel">মুছে ফেলুন</button><button class="btn ghost" data-act="mcancel">বাতিল</button></div>');return}
   if(a==='dodel'){
-    var u=S.uid,ref=db.collection('users').doc(u);
-    stopAll();
-    ref.collection('private').doc('info').delete().then(function(){return ref.delete()}).then(function(){return auth.currentUser.delete().catch(function(){return auth.signOut()})}).then(function(){mclose();S.me=null;S.uid=null;S.chats={};S.step='phone';render();toast('অ্যাকাউন্ট মুছে ফেলা হয়েছে')}).catch(fail);
+    var u=S.uid;
+    q(sb.from('private_info').delete().eq('id',u)).then(function(){return q(sb.from('profiles').delete().eq('id',u))}).then(function(){stopAll();return sb.auth.signOut()}).then(function(){mclose();toast('অ্যাকাউন্ট মুছে ফেলা হয়েছে')}).catch(fail);
     return;
   }
 });
@@ -321,18 +347,8 @@ document.addEventListener('submit',function(e){
     var v=en(document.getElementById('ph').value).replace(/[\s-]/g,'').replace(/^\+?880/,'0');
     if(!/^01[3-9]\d{8}$/.test(v)){err.textContent='সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন ০১৭১২৩৪৫৬৭৮।';return}
     S.phone=v;var btn=document.getElementById('go');btn.disabled=true;err.textContent='';
-    if(AUTH==='phone'){
-      if(!window.kRV)window.kRV=new firebase.auth.RecaptchaVerifier('rc',{size:'invisible'});
-      auth.signInWithPhoneNumber('+88'+v,window.kRV).then(function(r){window.kConf=r;S.step='code';render()}).catch(function(x){err.textContent=fbErr(x);btn.disabled=false;try{window.kRV.clear()}catch(z){}window.kRV=null});
-    }else{
-      auth.signInAnonymously().catch(function(x){err.textContent=fbErr(x);btn.disabled=false});
-    }
+    Promise.resolve(sb.auth.signInAnonymously()).then(function(r){if(r&&r.error)throw r.error}).catch(function(x){err.textContent=serr(x);btn.disabled=false});
     return;
-  }
-  if(k==='code'){
-    var cd=en(document.getElementById('cd').value).replace(/\D/g,'');
-    if(cd.length<6){err.textContent='ছয় সংখ্যার কোড লিখুন।';return}
-    window.kConf.confirm(cd).catch(function(x){err.textContent=fbErr(x)});return;
   }
   if(k==='setup'){
     var nm=document.getElementById('nm').value.trim(),g=(f.querySelector('input[name="g"]:checked')||{}).value,ag=parseInt(en(document.getElementById('ag').value),10);
@@ -340,12 +356,9 @@ document.addEventListener('submit',function(e){
     if(!g){err.textContent='ছেলে নাকি মেয়ে, বেছে নিন।';return}
     if(!(ag>=18&&ag<=70)){err.textContent='বয়স ১৮ থেকে ৭০ এর মধ্যে দিন। এই সাইট শুধু প্রাপ্তবয়স্কদের জন্য।';return}
     var ints=[].slice.call(f.querySelectorAll('input[name="int"]:checked')).map(function(x){return x.value});
-    var me={name:nm,g:g,age:ag,area:document.getElementById('ar').value,ints:ints,bio:document.getElementById('bi').value.trim(),ver:false};
-    document.getElementById('go').disabled=true;
-    var ref=db.collection('users').doc(S.uid),b=db.batch();
-    b.set(ref,Object.assign({createdAt:TS()},me));
-    b.set(ref.collection('private').doc('info'),{phone:S.phone||''});
-    b.commit().then(function(){S.me=Object.assign({id:S.uid},me);enterApp()}).catch(function(x){document.getElementById('go').disabled=false;err.textContent=fbErr(x)});
+    var row={id:S.uid,name:nm,g:g,age:ag,area:document.getElementById('ar').value,ints:ints,bio:document.getElementById('bi').value.trim()};
+    var go=document.getElementById('go');go.disabled=true;
+    q(sb.from('profiles').insert(row)).then(function(){return q(sb.from('private_info').upsert({id:S.uid,phone:S.phone||''}))}).then(function(){S.me=Object.assign({ver:false},row);S.users[S.uid]=S.me;enterApp()}).catch(function(x){go.disabled=false;err.textContent=serr(x)});
     return;
   }
   if(k==='send'){
@@ -353,8 +366,8 @@ document.addEventListener('submit',function(e){
     inp.value='';sendMsg(x);return;
   }
   if(k==='report'){
-    var pid=f.getAttribute('data-id'),r=f.querySelector('input[name="r"]:checked').value,bl=document.getElementById('alsob').checked;
-    db.collection('reports').add({by:S.uid,against:pid,reason:r,t:TS()}).then(function(){return bl?doBlock(pid):null}).then(function(){mclose();toast(bl?'রিপোর্ট জমা হয়েছে এবং ব্লক করা হয়েছে':'রিপোর্ট জমা হয়েছে');render()}).catch(fail);
+    var pid=f.getAttribute('data-id'),rs=f.querySelector('input[name="r"]:checked').value,bl=document.getElementById('alsob').checked;
+    q(sb.from('reports').insert({by:S.uid,against:pid,reason:rs})).then(function(){return bl?doBlock(pid):null}).then(function(){mclose();toast(bl?'রিপোর্ট জমা হয়েছে এবং ব্লক করা হয়েছে':'রিপোর্ট জমা হয়েছে');render()}).catch(fail);
     return;
   }
 });
@@ -367,16 +380,18 @@ document.addEventListener('input',function(e){
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.getElementById('modal').hidden)mclose()});
 
 /* ---------- শুরু ---------- */
-function ready(){var c=CFG.firebase;return c&&c.apiKey&&String(c.apiKey).indexOf('YOUR')<0&&c.projectId}
+function ready(){return CFG.supabaseUrl&&CFG.supabaseKey&&String(CFG.supabaseUrl).indexOf('YOUR')<0&&String(CFG.supabaseKey).indexOf('YOUR')<0}
 if(!ready()){
-  app.innerHTML=head()+'<div class="card narrow"><h1 style="font-size:26px">Firebase এখনো বসানো হয়নি</h1><p>firebase-config.js ফাইলে আপনার Firebase প্রজেক্টের তথ্য বসান। কীভাবে করতে হবে তা SETUP.txt ফাইলে ধাপে ধাপে লেখা আছে।</p></div>';
+  app.innerHTML=head()+'<div class="card narrow"><h1 style="font-size:26px">Supabase এখনো বসানো হয়নি</h1><p>config.js ফাইলে আপনার Supabase প্রজেক্টের তথ্য বসান। কীভাবে করতে হবে তা SETUP.txt ফাইলে ধাপে ধাপে লেখা আছে।</p></div>';
   return;
 }
-firebase.initializeApp(CFG.firebase);
-auth=firebase.auth();db=firebase.firestore();TS=firebase.firestore.FieldValue.serverTimestamp;
+sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
 render();
-auth.onAuthStateChanged(function(u){
-  if(!u){stopAll();S.uid=null;S.me=null;if(S.step!=='code'){S.step='phone';render()}return}
-  S.uid=u.uid;loadMe();
+sb.auth.onAuthStateChange(function(ev,sess){
+  setTimeout(function(){
+    if(!sess){stopAll();S.uid=null;S.me=null;S.chats={};S.found=[];S.step='phone';render();return}
+    if(S.uid===sess.user.id)return;
+    S.uid=sess.user.id;loadMe();
+  },0);
 });
 })();
