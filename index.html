@@ -11,6 +11,7 @@
   --bg:#FBF7F4; --surface:#FFFFFF; --fg:#1F1A24; --muted:#5A5260; --line:#E5DFDA;
   --accent:#0F6B4F; --accent-ink:#FFFFFF; --accent-text:#0F6B4F; --accent-soft:#E6F2ED;
   --warn:#B3321F; --warn-soft:#FBE9E5; --bubble-in:#F0EBE6;
+  --wa-bg:#EFE7DD; --wa-out:#D9FDD3; --wa-in:#FFFFFF; --wa-ink:#111B21; --wa-head:#0B6B5A; --wa-head-ink:#FFFFFF;
   --font:'Hind Siliguri',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 @media (prefers-color-scheme: dark){
@@ -18,12 +19,14 @@
     --bg:#14181A; --surface:#1D2326; --fg:#F1EEF2; --muted:#B5BCBE; --line:#2E383B;
     --accent:#2FA37A; --accent-ink:#06150F; --accent-text:#6FD6AF; --accent-soft:#1B3A30;
     --warn:#FF9A87; --warn-soft:#3A211D; --bubble-in:#283033; color-scheme:dark;
+    --wa-bg:#0B141A; --wa-out:#005C4B; --wa-in:#202C33; --wa-ink:#E9EDEF; --wa-head:#1F2C34; --wa-head-ink:#E9EDEF;
   }
 }
 :root[data-theme="dark"]{
   --bg:#14181A; --surface:#1D2326; --fg:#F1EEF2; --muted:#B5BCBE; --line:#2E383B;
   --accent:#2FA37A; --accent-ink:#06150F; --accent-text:#6FD6AF; --accent-soft:#1B3A30;
   --warn:#FF9A87; --warn-soft:#3A211D; --bubble-in:#283033; color-scheme:dark;
+  --wa-bg:#0B141A; --wa-out:#005C4B; --wa-in:#202C33; --wa-ink:#E9EDEF; --wa-head:#1F2C34; --wa-head-ink:#E9EDEF;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:17px;line-height:1.6}
@@ -106,6 +109,44 @@ textarea.in{padding:10px 14px;min-height:96px;resize:vertical}
   .back{display:inline-flex}
 }
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* WhatsApp-style chat */
+.av{overflow:hidden}
+.av img,.av svg{width:100%;height:100%;object-fit:cover;display:block}
+.th{background:var(--wa-head);color:var(--wa-head-ink);border-bottom:0;flex-wrap:nowrap}
+.th .meta{color:var(--wa-head-ink);opacity:.8;font-size:14px}
+.th .grow b{font-size:18px}
+.th .back{display:none}
+.msgs{background:var(--wa-bg);gap:6px;padding:14px 12px}
+.m{position:relative;padding:7px 10px 5px;border-radius:10px;color:var(--wa-ink);box-shadow:0 1px 1px rgba(0,0,0,.12);line-height:1.45}
+.m.them{background:var(--wa-in);border-bottom-left-radius:10px;border-top-left-radius:2px}
+.m.me{background:var(--wa-out);color:var(--wa-ink);border-bottom-right-radius:10px;border-top-right-radius:2px}
+.m small{text-align:right;font-size:11px;opacity:.65;margin-top:1px}
+.sendf{align-items:center;gap:8px;padding:8px;background:var(--surface)}
+.ibtn{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ibtn svg{width:22px;height:22px}
+.ibtn.plain{background:transparent;color:inherit;width:42px;height:42px}
+.sendf .ibtn.plain{color:var(--muted)}
+.recbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface);border-top:1px solid var(--line)}
+.recbar .ibtn.plain{color:var(--warn)}
+.rdot{width:12px;height:12px;border-radius:50%;background:#E5322D;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.rtxt{flex:1;color:var(--muted);font-size:15px}
+.mimg{display:block;max-width:100%;width:240px;border-radius:8px;cursor:pointer}
+.voice{display:flex;align-items:center;gap:10px;min-width:210px}
+.pl{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.pl svg{width:20px;height:20px}
+.vbar{flex:1;height:4px;border-radius:2px;background:rgba(127,127,127,.35);overflow:hidden}
+.vbar i{display:block;height:100%;width:0;background:var(--accent)}
+.vd{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.citem .ct{margin-left:auto;font-size:12px;color:var(--muted);flex:none;align-self:flex-start}
+.fullimg{max-width:100%;max-height:70vh;border-radius:10px;object-fit:contain}
+.th .tag{background:rgba(255,255,255,.2)}
+@media (max-width:720px){
+  .th .back{display:inline-flex}
+  .msgs{max-height:none}
+}
+@media (prefers-reduced-motion: reduce){.rdot{animation:none}}
 
 .callui{position:fixed;inset:0;background:#000;z-index:70;display:flex;flex-direction:column}
 .callui #rv{flex:1;width:100%;min-height:0;object-fit:cover;background:#111}
