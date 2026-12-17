@@ -4,9 +4,9 @@ var AREAS=['ধানমন্ডি','উত্তরা','মিরপুর',
 var INTS=['বই পড়া','ভ্রমণ','রান্না','ক্রিকেট','গান','সিনেমা','ফটোগ্রাফি','ফুটবল'];
 var REASONS=['ভুয়া প্রোফাইল মনে হচ্ছে','হয়রানি বা বিরক্ত করছে','অশালীন ছবি বা কথা','প্রতারণা বা টাকা চাইছে','অন্য কারণ'];
 var GF=CFG.girlsFirst===true;
-var S={all:[],step:'boot',phone:'',uid:null,me:null,tab:'find',f:{min:18,max:60,area:'',int:''},open:null,chats:{},msgs:[],msgsFor:null,found:[],foundLoaded:false,blocked:{},likes:{},users:{}};
+var S={fr:[],all:[],step:'boot',phone:'',uid:null,me:null,tab:'find',f:{min:18,max:60,area:'',int:''},open:null,chats:{},msgs:[],msgsFor:null,found:[],foundLoaded:false,blocked:{},likes:{},users:{}};
 var app=document.getElementById('app');
-var rec=null,au=null,auId=null;
+var rec=null,au=null,auId=null,chFr=null;
 var sb,chChats=null,msgCh=null,sig={},chT=null;
 var READ={};
 try{READ=JSON.parse(localStorage.getItem('kotha_read')||'{}')}catch(e){}
@@ -16,6 +16,11 @@ function bn(n){return String(n).replace(/\d/g,function(d){return '০১২৩�
 function en(s){return String(s).replace(/[০-৯]/g,function(d){return '০১২৩৪৫৬৭৮৯'.indexOf(d)})}
 function hue(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%360;return h}
 var IC={
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
+ users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/></svg>',
+ chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+ user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
+ cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
  video:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>',
  more:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
@@ -39,9 +44,10 @@ function illus(p){
 function avatar(p,cls){return '<div class="av '+(cls||'')+'" aria-hidden="true">'+(p.photo?'<img src="'+esc(p.photo)+'" alt="">':illus(p))+'</div>'}
 function resizeImg(file,max){return new Promise(function(res,rej){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){var r=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej({message:'ছবি পড়া যায়নি।'})},'image/jpeg',0.82)};img.onerror=function(){rej({message:'ছবিটি খোলা যায়নি।'})};img.src=u})}
 function uid2(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)}
-function uploadPhoto(file){
-  return resizeImg(file,400).then(function(b){var path=S.uid+'/avatar.jpg';return q(sb.storage.from('avatars').upload(path,b,{upsert:true,contentType:'image/jpeg'})).then(function(){return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now()})});
+function uploadImg(file,max,name){
+  return resizeImg(file,max).then(function(b){var path=S.uid+'/'+name+'.jpg';return q(sb.storage.from('avatars').upload(path,b,{upsert:true,contentType:'image/jpeg'})).then(function(){return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now()})});
 }
+function uploadPhoto(file){return uploadImg(file,400,'avatar')}
 function uploadMedia(chat,blob,ext,ct){
   var path=chat+'/'+uid2()+'.'+ext;
   return q(sb.storage.from('chat-media').upload(path,blob,{contentType:ct})).then(function(){return sb.storage.from('chat-media').getPublicUrl(path).data.publicUrl});
@@ -49,7 +55,12 @@ function uploadMedia(chat,blob,ext,ct){
 function changePhoto(f){
   if(f.size>15*1024*1024){toast('ছবি অনেক বড়।');return}
   toast('ছবি আপলোড হচ্ছে…');
-  uploadPhoto(f).then(function(url){return q(sb.from('profiles').update({photo:url}).eq('id',S.uid)).then(function(){S.me.photo=url;S.users[S.uid]=Object.assign({id:S.uid},S.me);render();toast('ছবি বদলানো হয়েছে')})}).catch(fail);
+  uploadPhoto(f).then(function(url){return q(sb.from('profiles').update({photo:url}).eq('id',S.uid)).then(function(){S.me.photo=url;S.users[S.uid]=Object.assign({id:S.uid},S.me);render();toast('প্রোফাইল ছবি বদলানো হয়েছে')})}).catch(fail);
+}
+function changeCover(f){
+  if(f.size>15*1024*1024){toast('ছবি অনেক বড়।');return}
+  toast('ব্যাকগ্রাউন্ড ছবি আপলোড হচ্ছে…');
+  uploadImg(f,1200,'cover').then(function(url){return q(sb.from('profiles').update({cover:url}).eq('id',S.uid)).then(function(){S.me.cover=url;S.users[S.uid]=Object.assign({id:S.uid},S.me);render();toast('ব্যাকগ্রাউন্ড ছবি বদলানো হয়েছে')})}).catch(fail);
 }
 function toast(t){var el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){el.hidden=true},3500)}
 function serr(e){
@@ -82,10 +93,14 @@ function modal(html){var m=document.getElementById('modal');m.innerHTML='<div cl
 function mclose(){var m=document.getElementById('modal');m.hidden=true;m.innerHTML='';m.removeAttribute('data-call')}
 
 /* ---------- ভিউ ---------- */
-function tabBtn(k,l){return '<button class="tab" data-act="tab" data-v="'+k+'"'+(S.tab===k?' aria-current="page"':'')+'>'+l+'</button>'}
-function tabsHtml(){var n=unread();return tabBtn('find','খুঁজুন')+tabBtn('chats','চ্যাট'+(n?' ('+bn(n)+')':''))+tabBtn('me','আমার প্রোফাইল')}
-function head(){return '<div class="top"><div class="brand">'+LOGO+'কথা</div>'+(S.step==='app'?'<nav class="tabs" id="tabs" aria-label="প্রধান মেনু">'+tabsHtml()+'</nav>':'')+'</div>'}
-function updTabs(){var n=document.getElementById('tabs');if(n)n.innerHTML=tabsHtml()}
+var NAV=[['find','হোম','home'],['req','বন্ধু','users'],['chats','চ্যাট','chat'],['me','প্রোফাইল','user']];
+function incoming(){return S.fr.filter(function(r){return r.to_id===S.uid&&r.status==='pending'&&!S.blocked[r.from_id]})}
+function tabsHtml(){
+  var badge={chats:unread(),req:incoming().length};
+  return NAV.map(function(n){var b=badge[n[0]];return '<button class="nv" data-act="tab" data-v="'+n[0]+'"'+(S.tab===n[0]?' aria-current="page"':'')+'>'+IC[n[2]]+'<span>'+n[1]+'</span>'+(b?'<i class="nb">'+bn(b)+'</i>':'')+'</button>'}).join('');
+}
+function head(){return '<div class="top"><div class="brand">'+LOGO+'কথা</div></div>'}
+function updTabs(){var n=document.getElementById('bnav');if(n)n.innerHTML=tabsHtml()}
 function unread(){var n=0;for(var id in S.chats){var c=S.chats[id];if((c.blockedBy||[]).indexOf(S.uid)>-1)continue;if(c.lastFrom&&c.lastFrom!==S.uid&&c.lastText&&ms(c.lastAt)>(READ[S.uid+id]||0))n++}return n}
 function markRead(id){var c=S.chats[id];READ[S.uid+id]=Math.max(Date.now(),c?ms(c.lastAt):0)+1;try{localStorage.setItem('kotha_read',JSON.stringify(READ))}catch(e){}updTabs()}
 
@@ -95,7 +110,10 @@ function render(){
   if(S.step==='boot')h+='<div class="card empty">লোড হচ্ছে…</div>';
   else if(S.step==='phone')h+=phoneView();
   else if(S.step==='setup')h+=setupView();
-  else h+=S.tab==='find'?findView():S.tab==='chats'?chatsView():meView();
+  else h+=S.tab==='find'?findView():S.tab==='chats'?chatsView():S.tab==='req'?reqView():meView();
+  var nav=S.step==='app'&&!(S.tab==='chats'&&S.open&&window.innerWidth<=720);
+  if(nav)h+='<nav class="bnav" id="bnav" aria-label="প্রধান মেনু">'+tabsHtml()+'</nav>';
+  document.body.classList.toggle('hasnav',nav);
   app.innerHTML=h;
   if(S.step==='app'&&S.tab==='find')results();
   if(S.step==='app'&&S.tab==='chats'){refreshList();ensureMsgs();thread()}
@@ -157,7 +175,8 @@ function results(){
     else act='<button class="btn sm ghost" data-act="like" data-id="'+p.id+'" aria-pressed="'+liked+'">'+(liked?'পছন্দ করেছেন':'পছন্দ করুন')+'</button>';
     return '<article class="card prof"><div class="ph">'+avatar(p)+'<div style="min-width:0"><div class="name">'+esc(p.name)+(p.ver?VER:'')+(p.is_demo?' <span class="tag">ডেমো</span>':'')+'</div><div class="meta">'+bn(p.age)+' বছর · '+esc(p.area)+'</div></div></div>'+
      '<p>'+esc(p.bio)+'</p><div class="chips" style="gap:6px">'+(p.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
-     '<div class="acts">'+act+'<button class="btn sm warn" data-act="report" data-id="'+p.id+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+p.id+'">ব্লক</button></div></article>';
+     '<button class="btn sm ghost" style="align-self:flex-start" data-act="viewprof" data-id="'+p.id+'">প্রোফাইল দেখুন</button>'+
+     '<div class="acts">'+frBtn(p.id)+act+'<button class="btn sm warn" data-act="report" data-id="'+p.id+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+p.id+'">ব্লক</button></div></article>';
   }).join('');
 }
 
@@ -227,19 +246,75 @@ function thread(){
   var m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
   var n=document.getElementById('msg');if(n){n.value=val;syncSend();if(had)n.focus()}
 }
+function coverStyle(p){return p.cover?'background-image:url('+esc(p.cover)+')':'background:linear-gradient(135deg,hsl('+hue(p.id)+' 45% 55%),hsl('+((hue(p.id)+50)%360)+' 50% 38%))'}
+function myFriends(){return S.fr.filter(function(r){return r.status==='accepted'}).map(function(r){return r.from_id===S.uid?r.to_id:r.from_id}).filter(function(id){return !S.blocked[id]})}
+function frStatus(pid){
+  for(var i=0;i<S.fr.length;i++){var r=S.fr[i];
+    if(r.from_id===S.uid&&r.to_id===pid)return r.status==='accepted'?'friends':'sent';
+    if(r.to_id===S.uid&&r.from_id===pid)return r.status==='accepted'?'friends':'incoming';}
+  return '';
+}
+function frRow(pid){for(var i=0;i<S.fr.length;i++){var r=S.fr[i];if((r.from_id===S.uid&&r.to_id===pid)||(r.to_id===S.uid&&r.from_id===pid))return r}return null}
+function frBtn(pid){
+  var st=frStatus(pid);
+  if(st==='friends')return '<button class="btn sm ghost" data-act="openchat" data-id="'+cid(S.uid,pid)+'">বন্ধু ✓ চ্যাট</button>';
+  if(st==='sent')return '<button class="btn sm ghost" data-act="frcancel" data-id="'+pid+'">অনুরোধ পাঠানো হয়েছে</button>';
+  if(st==='incoming')return '<button class="btn sm" data-act="fraccept" data-id="'+pid+'">অনুরোধ গ্রহণ করুন</button>';
+  return '<button class="btn sm" data-act="frsend" data-id="'+pid+'">বন্ধু হোন</button>';
+}
+function profHero(p,mine){
+  return '<div class="cover" style="'+coverStyle(p)+'">'+(mine?'<button class="camb" data-act="pickcover" aria-label="ব্যাকগ্রাউন্ড ছবি বদলান">'+IC.cam+'</button><input type="file" id="cv2" accept="image/*" hidden>':'')+'</div>'+
+  '<div class="pavrow"><div class="pav">'+avatar(p,'xl')+(mine?'<button class="camb sm" data-act="pick" aria-label="প্রোফাইল ছবি বদলান">'+IC.cam+'</button><input type="file" id="pf2" accept="image/*" hidden>':'')+'</div></div>';
+}
 function meView(){
   var m=S.me,m2=Object.assign({},m,{id:S.uid});
-  return '<div class="card narrow" style="margin-top:0"><div class="ph">'+avatar(m2)+'<div><div class="name">'+esc(m.name)+'</div><div class="meta">'+bn(m.age)+' বছর · '+esc(m.area)+' · '+(m.g==='m'?'ছেলে':'মেয়ে')+'</div></div></div>'+
-  '<button class="btn ghost sm" style="align-self:flex-start" data-act="pick">ছবি বদলান</button><input type="file" id="pf2" accept="image/*" hidden>'+
+  return '<div class="card pcard"><div class="phero">'+profHero(m2,true)+'</div><div class="pbody">'+
+  '<div class="name" style="font-size:24px">'+esc(m.name)+'</div><div class="meta">'+bn(m.age)+' বছর · '+esc(m.area)+' · '+(m.g==='m'?'ছেলে':'মেয়ে')+'</div>'+
+  '<div class="stats"><button class="lnk" data-act="tab" data-v="req"><b>'+bn(myFriends().length)+'</b> বন্ধু</button></div>'+
   '<p>'+esc(m.bio||'কোনো পরিচিতি লেখা হয়নি।')+'</p><div class="chips" style="gap:6px">'+(m.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
+  '<p class="note">ছবিতে ট্যাপ করে প্রোফাইল ছবি ও ব্যাকগ্রাউন্ড ছবি বদলান।</p>'+
   '<p class="note">আপনি কোড ছাড়া ঢুকেছেন। এই ব্রাউজারের তথ্য মুছে গেলে বা অন্য ফোনে খুললে এই অ্যাকাউন্ট ফিরে পাওয়া যাবে না।</p>'+
   '<p class="note">ব্লক করা: '+bn(Object.keys(S.blocked).length)+' জন</p>'+
-  '<div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="delacc">অ্যাকাউন্ট মুছুন</button></div></div>';
+  '<div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="delacc">অ্যাকাউন্ট মুছুন</button></div></div></div>';
+}
+function personRow(pid,btns){
+  var p=S.users[pid]||unknownUser(pid);
+  return '<div class="card frow">'+avatar(p,'sm')+'<div class="grow" style="min-width:0"><div class="name" style="font-size:18px">'+esc(p.name)+(p.is_demo?' <span class="tag">ডেমো</span>':'')+'</div><div class="meta">'+(p.age?bn(p.age)+' বছর · ':'')+esc(p.area||'')+'</div></div><div class="facts">'+btns+'</div></div>';
+}
+function reqView(){
+  var inc=incoming(),out=S.fr.filter(function(r){return r.from_id===S.uid&&r.status==='pending'&&!S.blocked[r.to_id]}),fr=myFriends();
+  var h='<div class="sec"><h1 style="font-size:30px">বন্ধুর অনুরোধ</h1>';
+  h+='<h2 class="sh">আসা অনুরোধ'+(inc.length?' ('+bn(inc.length)+')':'')+'</h2>';
+  h+=inc.length?inc.map(function(r){return personRow(r.from_id,'<button class="btn sm" data-act="fraccept" data-id="'+r.from_id+'">গ্রহণ</button><button class="btn sm ghost" data-act="frdecline" data-id="'+r.from_id+'">মুছুন</button>')}).join(''):'<p class="note">কোনো নতুন অনুরোধ নেই।</p>';
+  if(out.length){h+='<h2 class="sh">পাঠানো অনুরোধ</h2>'+out.map(function(r){return personRow(r.to_id,'<button class="btn sm ghost" data-act="frcancel" data-id="'+r.to_id+'">বাতিল</button>')}).join('')}
+  h+='<h2 class="sh">আমার বন্ধু ('+bn(fr.length)+')</h2>';
+  h+=fr.length?fr.map(function(id){return personRow(id,'<button class="btn sm" data-act="openchat" data-id="'+cid(S.uid,id)+'">চ্যাট</button>')}).join(''):'<p class="note">এখনো কেউ বন্ধু হননি। হোম পেজে গিয়ে "বন্ধু হোন" চাপুন।</p>';
+  return h+'</div>';
+}
+function loadFriends(){
+  return q(sb.from('friend_requests').select('*')).then(function(r){
+    S.fr=r.data||[];
+    var ids={};S.fr.forEach(function(x){ids[x.from_id===S.uid?x.to_id:x.from_id]=1});
+    return Promise.all(Object.keys(ids).map(getUser))
+  }).then(function(){
+    if(S.step==='app'){updTabs();if(S.tab==='req'||S.tab==='me'||S.tab==='find'){if(S.tab==='find')results();else render()}}
+  }).catch(fail);
+}
+function frAct(pid,kind){
+  var row=frRow(pid),pr;
+  if(kind==='send'){
+    if(row&&row.to_id===S.uid)kind='accept';
+    else pr=q(sb.from('friend_requests').insert({from_id:S.uid,to_id:pid})).then(function(){var u=S.users[pid];toast(u&&u.is_demo?'বন্ধু হয়েছেন!':'অনুরোধ পাঠানো হয়েছে')});
+  }
+  if(kind==='accept')pr=q(sb.from('friend_requests').update({status:'accepted'}).eq('id',row.id)).then(function(){toast('এখন আপনারা বন্ধু')});
+  if(kind==='remove')pr=q(sb.from('friend_requests').delete().eq('id',row.id));
+  if(pr)pr.then(loadFriends).catch(fail);
 }
 
 /* ---------- ডেটা ---------- */
 function stopAll(){
   if(chChats){sb.removeChannel(chChats);chChats=null}
+  if(chFr){sb.removeChannel(chFr);chFr=null}
   if(msgCh){sb.removeChannel(msgCh);msgCh=null}
   S.msgsFor=null;
   Object.keys(sig).forEach(function(k){sb.removeChannel(sig[k])});sig={};
@@ -265,7 +340,8 @@ function loadMeta(){
 function enterApp(){
   stopAll();S.step='app';S.tab='find';S.open=null;
   chChats=sb.channel('chats-'+S.uid).on('postgres_changes',{event:'*',schema:'public',table:'chats'},chatsChanged).subscribe();
-  loadMeta();fetchChats();loadFound();loadAll();render();
+  chFr=sb.channel('fr-'+S.uid).on('postgres_changes',{event:'*',schema:'public',table:'friend_requests'},function(){loadFriends()}).subscribe();
+  loadMeta();fetchChats();loadFound();loadAll();loadFriends();render();
 }
 function loadMe(){
   q(sb.from('profiles').select('*').eq('id',S.uid).maybeSingle()).then(function(r){
@@ -437,7 +513,7 @@ document.addEventListener('click',function(e){
   var a=t.getAttribute('data-act'),id=t.getAttribute('data-id');
   if(a==='mclose'){if(e.target!==t)return;mclose();return}
   if(a==='mcancel'){mclose();return}
-  if(a==='tab'){S.tab=t.getAttribute('data-v');render();if(S.tab==='chats')loadAll();return}
+  if(a==='tab'){S.tab=t.getAttribute('data-v');S.open=S.tab==='chats'?S.open:null;render();if(S.tab==='chats')loadAll();if(S.tab==='req'||S.tab==='me')loadFriends();window.scrollTo(0,0);return}
   if(a==='refresh'){loadFound();results();return}
   if(a==='startchat'){startChat(id);return}
   if(a==='openchat'){S.open=id;S.tab='chats';render();return}
@@ -446,6 +522,11 @@ document.addEventListener('click',function(e){
   if(a==='block'){var p=S.users[id]||{name:''};modal('<h2 id="mt" style="font-size:22px">'+esc(p.name)+'কে ব্লক করবেন?</h2><p>ব্লক করলে তাঁর প্রোফাইল আর চ্যাট আপনার কাছে দেখা যাবে না এবং তিনি মেসেজ পাঠাতে পারবেন না।</p><div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="doblock" data-id="'+id+'">ব্লক করুন</button><button class="btn ghost" data-act="mcancel">বাতিল</button></div>');return}
   if(a==='doblock'){doBlock(id).then(function(){mclose();toast('ব্লক করা হয়েছে');render()}).catch(fail);return}
   if(a==='report'){var r=S.users[id]||{name:''};modal('<h2 id="mt" style="font-size:22px">'+esc(r.name)+'কে রিপোর্ট করুন</h2><form data-form="report" data-id="'+id+'"><div class="opts" role="radiogroup" aria-label="কারণ">'+REASONS.map(function(x,i){return '<label class="opt"><input type="radio" name="r" value="'+x+'"'+(i===0?' checked':'')+'>'+x+'</label>'}).join('')+'</div><label class="opt" style="margin:8px 0"><input type="checkbox" id="alsob" checked style="accent-color:var(--accent);width:20px;height:20px">একই সাথে ব্লকও করুন</label><div class="row" style="flex-wrap:wrap"><button class="btn" type="submit">রিপোর্ট পাঠান</button><button class="btn ghost" type="button" data-act="mcancel">বাতিল</button></div></form>');return}
+  if(a==='frsend'){mclose();frAct(id,'send');return}
+  if(a==='fraccept'){mclose();frAct(id,'accept');return}
+  if(a==='frdecline'||a==='frcancel'){mclose();frAct(id,'remove');return}
+  if(a==='pickcover'){var ci=document.getElementById('cv2');if(ci)ci.click();return}
+  if(a==='viewprof'){var vp=S.users[id]||unknownUser(id);modal('<h2 id="mt" style="position:absolute;left:-9999px">'+esc(vp.name)+'</h2><div class="phero" style="margin:-24px -24px 0;border-radius:20px 20px 0 0;overflow:hidden">'+profHero(vp,false)+'</div><div class="name" style="font-size:22px;margin-top:-4px">'+esc(vp.name)+(vp.is_demo?' <span class="tag">ডেমো</span>':'')+'</div><div class="meta">'+bn(vp.age)+' বছর · '+esc(vp.area)+'</div><p>'+esc(vp.bio||'')+'</p><div class="chips" style="gap:6px">'+(vp.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div><div class="row" style="flex-wrap:wrap">'+frBtn(id)+'<button class="btn ghost" data-act="mcancel">বন্ধ করুন</button></div>');return}
   if(a==='call'){startCall();return}
   if(a==='more'){var oid=otherOf(S.open);modal('<h2 id="mt" style="font-size:22px">আরও</h2><div class="opts" style="gap:8px"><button class="btn ghost" data-act="report" data-id="'+oid+'">রিপোর্ট করুন</button><button class="btn warn" data-act="block" data-id="'+oid+'">ব্লক করুন</button><button class="btn ghost" data-act="mcancel">বন্ধ করুন</button></div>');return}
   if(a==='attach'){var fi=document.getElementById('img');if(fi)fi.click();return}
@@ -512,6 +593,7 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='img'&&t.files&&t.files[0]){var f=t.files[0];t.value='';sendImage(f)}
   else if(t.id==='pf2'&&t.files&&t.files[0]){var g=t.files[0];t.value='';changePhoto(g)}
+  else if(t.id==='cv2'&&t.files&&t.files[0]){var g2=t.files[0];t.value='';changeCover(g2)}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.getElementById('modal').hidden)mclose()});
 
