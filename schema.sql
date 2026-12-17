@@ -78,13 +78,10 @@ create policy "profiles delete own" on public.profiles for delete to authenticat
 -- নম্বর শুধু নিজে দেখতে পারবে
 create policy "private own" on public.private_info for all to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
--- চ্যাট: শুধু দুজন সদস্য। চ্যাট শুরু করতে পারবে শুধু মেয়েরা।
+-- চ্যাট: শুধু দুজন সদস্য। যে কেউ চ্যাট শুরু করতে পারবে।
 create policy "chats read" on public.chats for select to authenticated using (auth.uid() in (a, b));
-create policy "chats start by girls" on public.chats for insert to authenticated
-  with check (
-    auth.uid() in (a, b) and started_by = auth.uid() and a <> b
-    and exists (select 1 from public.profiles p where p.id = auth.uid() and p.g = 'f')
-  );
+create policy "chats start" on public.chats for insert to authenticated
+  with check (auth.uid() in (a, b) and started_by = auth.uid() and a <> b);
 create policy "chats update members" on public.chats for update to authenticated
   using (auth.uid() in (a, b)) with check (auth.uid() in (a, b));
 

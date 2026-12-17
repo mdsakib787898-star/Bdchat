@@ -3,7 +3,8 @@ var CFG=window.KOTHA_CONFIG||{};
 var AREAS=['ধানমন্ডি','উত্তরা','মিরপুর','গুলশান','মোহাম্মদপুর','বনানী','বাড্ডা','মতিঝিল','অন্য এলাকা'];
 var INTS=['বই পড়া','ভ্রমণ','রান্না','ক্রিকেট','গান','সিনেমা','ফটোগ্রাফি','ফুটবল'];
 var REASONS=['ভুয়া প্রোফাইল মনে হচ্ছে','হয়রানি বা বিরক্ত করছে','অশালীন ছবি বা কথা','প্রতারণা বা টাকা চাইছে','অন্য কারণ'];
-var S={step:'boot',phone:'',uid:null,me:null,tab:'find',f:{min:18,max:60,area:'',int:''},open:null,chats:{},msgs:[],msgsFor:null,found:[],foundLoaded:false,blocked:{},likes:{},users:{}};
+var GF=CFG.girlsFirst===true;
+var S={all:[],step:'boot',phone:'',uid:null,me:null,tab:'find',f:{min:18,max:60,area:'',int:''},open:null,chats:{},msgs:[],msgsFor:null,found:[],foundLoaded:false,blocked:{},likes:{},users:{}};
 var app=document.getElementById('app');
 var sb,chChats=null,msgCh=null,sig={},chT=null;
 var READ={};
@@ -80,7 +81,7 @@ function findView(){
   var f=S.f;
   var ar='<option value="">সব এলাকা</option>'+AREAS.map(function(x){return '<option'+(f.area===x?' selected':'')+'>'+x+'</option>'}).join('');
   var it='<option value="">সব আগ্রহ</option>'+INTS.map(function(x){return '<option'+(f.int===x?' selected':'')+'>'+x+'</option>'}).join('');
-  var rule=S.me.g==='m'?'<p class="note" style="margin-bottom:16px">মেয়েদের নিরাপত্তার জন্য মেয়েরা আগে মেসেজ করলে তবেই কথা শুরু হয়। আপনি প্রোফাইল পছন্দ করে রাখতে পারেন।</p>':'';
+  var rule=(GF&&S.me.g==='m')?'<p class="note" style="margin-bottom:16px">মেয়েদের নিরাপত্তার জন্য মেয়েরা আগে মেসেজ করলে তবেই কথা শুরু হয়। আপনি প্রোফাইল পছন্দ করে রাখতে পারেন।</p>':'';
   return '<div class="sec"><h1 style="font-size:30px">'+(S.me.g==='m'?'মেয়েদের প্রোফাইল':'ছেলেদের প্রোফাইল')+'</h1>'+rule+
   '<div class="filters"><div class="field"><label for="fmin">বয়স (থেকে)</label><input class="in" id="fmin" type="number" min="18" max="70" value="'+f.min+'"></div>'+
   '<div class="field"><label for="fmax">বয়স (পর্যন্ত)</label><input class="in" id="fmax" type="number" min="18" max="70" value="'+f.max+'"></div>'+
@@ -97,6 +98,12 @@ function loadFound(){
     S.foundLoaded=true;if(S.step==='app'&&S.tab==='find')results();
   }).catch(function(e){S.foundLoaded=true;fail(e);if(S.tab==='find')results()});
 }
+function loadAll(){
+  q(sb.from('profiles').select('*').neq('id',S.uid).order('created_at',{ascending:false}).limit(100)).then(function(r){
+    S.all=r.data||[];S.all.forEach(function(u){S.users[u.id]=u});
+    if(S.step==='app'&&S.tab==='chats'){refreshList();thread()}
+  }).catch(fail);
+}
 function results(){
   var el=document.getElementById('res');if(!el)return;
   if(!S.foundLoaded){el.innerHTML='<div class="empty card" style="grid-column:1/-1">লোড হচ্ছে…</div>';return}
@@ -106,6 +113,7 @@ function results(){
   el.innerHTML=list.map(function(p){
     var has=!!S.chats[cid(S.uid,p.id)],liked=!!S.likes[p.id],act;
     if(has)act='<button class="btn sm" data-act="openchat" data-id="'+cid(S.uid,p.id)+'">চ্যাট খুলুন</button>';
+    else if(!GF)act='<button class="btn sm" data-act="openchat" data-id="'+cid(S.uid,p.id)+'">কথা বলুন</button>';
     else if(S.me.g==='f')act='<button class="btn sm" data-act="startchat" data-id="'+p.id+'">কথা শুরু করুন</button>';
     else act='<button class="btn sm ghost" data-act="like" data-id="'+p.id+'" aria-pressed="'+liked+'">'+(liked?'পছন্দ করেছেন':'পছন্দ করুন')+'</button>';
     return '<article class="card prof"><div class="ph">'+avatar(p)+'<div style="min-width:0"><div class="name">'+esc(p.name)+(p.ver?VER:'')+'</div><div class="meta">'+bn(p.age)+' বছর · '+esc(p.area)+'</div></div></div>'+
@@ -124,10 +132,20 @@ function chatsView(){
 }
 function refreshList(){
   var el=document.getElementById('clist');if(!el)return;
-  var ids=visibleChats();
-  if(!ids.length){el.innerHTML='<div class="card empty">'+(S.me.g==='m'?'এখনো কেউ মেসেজ করেননি। মেয়েরা আগে মেসেজ করলে এখানে দেখা যাবে।':'এখনো কোনো কথা শুরু হয়নি। "খুঁজুন" থেকে কাউকে বেছে নিন।')+'</div>';return}
-  el.innerHTML=ids.map(function(id){var c=S.chats[id],p=S.users[otherOf(id)]||{id:otherOf(id),name:'…'};
-    return '<button class="citem" data-act="openchat" data-id="'+id+'"'+(S.open===id?' aria-current="true"':'')+'>'+avatar(p,'sm')+'<span class="t"><b>'+esc(p.name)+'</b><span class="last">'+esc(c.lastText)+'</span></span></button>'}).join('');
+  var ids=visibleChats(),h='';
+  if(ids.length){
+    h+='<h2 style="font-size:18px;margin:4px 0">আপনার চ্যাট</h2>';
+    h+=ids.map(function(id){var c=S.chats[id],p=S.users[otherOf(id)]||{id:otherOf(id),name:'…'};
+      return '<button class="citem" data-act="openchat" data-id="'+id+'"'+(S.open===id?' aria-current="true"':'')+'>'+avatar(p,'sm')+'<span class="t"><b>'+esc(p.name)+'</b><span class="last">'+esc(c.lastText)+'</span></span></button>'}).join('');
+  }
+  var mem=S.all.filter(function(p){return !S.blocked[p.id]&&ids.indexOf(cid(S.uid,p.id))<0});
+  if(mem.length){
+    h+='<h2 style="font-size:18px;margin:12px 0 4px">সব সদস্য</h2>';
+    h+=mem.map(function(p){var id=cid(S.uid,p.id);
+      return '<button class="citem" data-act="openchat" data-id="'+id+'"'+(S.open===id?' aria-current="true"':'')+'>'+avatar(p,'sm')+'<span class="t"><b>'+esc(p.name)+'</b><span class="last">'+bn(p.age)+' বছর · '+esc(p.area||'')+'</span></span></button>'}).join('');
+  }
+  if(!h)h='<div class="card empty">এখনো আর কেউ যোগ দেননি। কেউ যোগ দিলে এখানে দেখা যাবে।</div>';
+  el.innerHTML=h;
 }
 function mm(r){return {id:r.id,from:r.sender,x:r.body,t:r.created_at}}
 function addMsg(m){
@@ -155,7 +173,7 @@ function thread(){
   var old=document.getElementById('msg'),val=old?old.value:'',had=old&&document.activeElement===old;
   el.innerHTML='<div class="th"><button class="btn sm ghost back" data-act="backlist">‹ ফিরুন</button>'+avatar(p,'sm')+'<div class="grow"><b>'+esc(p.name)+'</b><div class="meta">'+esc(p.area||'')+(p.ver?' · যাচাইকৃত':'')+'</div></div>'+
    '<button class="btn sm ghost" data-act="call">ভিডিও কল</button><button class="btn sm warn" data-act="report" data-id="'+oid+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+oid+'">ব্লক</button></div>'+
-   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+S.msgs.map(function(m){return '<div class="m '+(m.from===S.uid?'me':'them')+'">'+esc(m.x)+'<small>'+fmt(new Date(m.t))+'</small></div>'}).join('')+'</div>'+
+   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+(S.msgs.length?S.msgs.map(function(m){return '<div class="m '+(m.from===S.uid?'me':'them')+'">'+esc(m.x)+'<small>'+fmt(new Date(m.t))+'</small></div>'}).join(''):'<p class="note" style="text-align:center;margin:auto">প্রথম মেসেজটা লিখে কথা শুরু করুন।</p>')+'</div>'+
    (locked?'<div class="lock">এই চ্যাটে আর মেসেজ পাঠানো যাবে না।</div>':'<form class="sendf" data-form="send"><label for="msg" style="position:absolute;left:-9999px">মেসেজ লিখুন</label><input class="in" id="msg" autocomplete="off" placeholder="একটা মেসেজ লিখুন…" maxlength="500"><button class="btn" type="submit">পাঠান</button></form>');
   var m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
   var n=document.getElementById('msg');if(n){n.value=val;if(had)n.focus()}
@@ -197,7 +215,7 @@ function loadMeta(){
 function enterApp(){
   stopAll();S.step='app';S.tab='find';S.open=null;
   chChats=sb.channel('chats-'+S.uid).on('postgres_changes',{event:'*',schema:'public',table:'chats'},chatsChanged).subscribe();
-  loadMeta();fetchChats();loadFound();render();
+  loadMeta();fetchChats();loadFound();loadAll();render();
 }
 function loadMe(){
   q(sb.from('profiles').select('*').eq('id',S.uid).maybeSingle()).then(function(r){
@@ -215,11 +233,15 @@ function startChat(pid){
    .catch(fail);
 }
 function sendMsg(x){
-  var id=S.open;
-  return q(sb.from('messages').insert({chat_id:id,sender:S.uid,body:x}).select().single()).then(function(r){
+  var id=S.open,oid=otherOf(id),ab=[S.uid,oid].sort(),pre;
+  if(S.chats[id])pre=Promise.resolve();
+  else pre=q(sb.from('chats').insert({id:id,a:ab[0],b:ab[1],started_by:S.uid,blocked_by:[],last_text:x,last_from:S.uid})).then(function(){
+    S.chats[id]={members:ab,blockedBy:[],lastText:x,lastFrom:S.uid,lastAt:new Date().toISOString(),startedBy:S.uid};ensureSig(id);
+  }).catch(function(e){if(e&&e.code==='23505')return fetchChats();throw e});
+  return pre.then(function(){return q(sb.from('messages').insert({chat_id:id,sender:S.uid,body:x}).select().single())}).then(function(r){
     addMsg(mm(r.data));
     return q(sb.from('chats').update({last_text:x,last_from:S.uid,last_at:new Date().toISOString()}).eq('id',id));
-  }).catch(fail);
+  }).then(function(){if(S.chats[id]){S.chats[id].lastText=x;S.chats[id].lastFrom=S.uid;S.chats[id].lastAt=new Date().toISOString()}if(S.tab==='chats')refreshList()}).catch(fail);
 }
 function doBlock(pid){
   var id=cid(S.uid,pid);
@@ -272,6 +294,7 @@ function hangUp(){var c=callChat,i=callId;cleanupCall();if(c)sendSig(c,{type:'en
 function callErr(e){var c=callChat,i=callId;cleanupCall();if(c)sendSig(c,{type:'end',callId:i,from:S.uid});toast(serr(e))}
 function startCall(){
   var id=S.open;if(!id||pc)return;
+  if(!S.chats[id]){toast('আগে একটা মেসেজ পাঠান, তারপর ভিডিও কল করা যাবে।');return}
   if(S.chats[id]&&(S.chats[id].blockedBy||[]).length){toast('এই চ্যাটে কল করা যাবে না।');return}
   getMedia().then(function(){
     role='caller';callId=String(Date.now());callChat=id;showCallUI('কল করা হচ্ছে…');makePC(id);
@@ -317,7 +340,7 @@ document.addEventListener('click',function(e){
   var a=t.getAttribute('data-act'),id=t.getAttribute('data-id');
   if(a==='mclose'){if(e.target!==t)return;mclose();return}
   if(a==='mcancel'){mclose();return}
-  if(a==='tab'){S.tab=t.getAttribute('data-v');render();return}
+  if(a==='tab'){S.tab=t.getAttribute('data-v');render();if(S.tab==='chats')loadAll();return}
   if(a==='refresh'){loadFound();results();return}
   if(a==='startchat'){startChat(id);return}
   if(a==='openchat'){S.open=id;S.tab='chats';render();return}
