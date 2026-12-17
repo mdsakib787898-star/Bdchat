@@ -116,7 +116,7 @@ function results(){
     else if(!GF)act='<button class="btn sm" data-act="openchat" data-id="'+cid(S.uid,p.id)+'">কথা বলুন</button>';
     else if(S.me.g==='f')act='<button class="btn sm" data-act="startchat" data-id="'+p.id+'">কথা শুরু করুন</button>';
     else act='<button class="btn sm ghost" data-act="like" data-id="'+p.id+'" aria-pressed="'+liked+'">'+(liked?'পছন্দ করেছেন':'পছন্দ করুন')+'</button>';
-    return '<article class="card prof"><div class="ph">'+avatar(p)+'<div style="min-width:0"><div class="name">'+esc(p.name)+(p.ver?VER:'')+'</div><div class="meta">'+bn(p.age)+' বছর · '+esc(p.area)+'</div></div></div>'+
+    return '<article class="card prof"><div class="ph">'+avatar(p)+'<div style="min-width:0"><div class="name">'+esc(p.name)+(p.ver?VER:'')+(p.is_demo?' <span class="tag">ডেমো</span>':'')+'</div><div class="meta">'+bn(p.age)+' বছর · '+esc(p.area)+'</div></div></div>'+
      '<p>'+esc(p.bio)+'</p><div class="chips" style="gap:6px">'+(p.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
      '<div class="acts">'+act+'<button class="btn sm warn" data-act="report" data-id="'+p.id+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+p.id+'">ব্লক</button></div></article>';
   }).join('');
@@ -158,7 +158,7 @@ function ensureMsgs(){
   if(S.msgsFor===S.open&&msgCh)return;
   if(msgCh){sb.removeChannel(msgCh);msgCh=null}
   var id=S.open;S.msgsFor=id;S.msgs=[];
-  msgCh=sb.channel('msgs-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'chat_id=eq.'+id},function(p){if(S.open===id)addMsg(mm(p.new))}).subscribe();
+  msgCh=sb.channel('msgs-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'chat_id=eq.'+id},function(p){var m=mm(p.new),u=S.users[m.from];if(u&&u.is_demo&&m.from!==S.uid)setTimeout(function(){if(S.open===id)addMsg(m)},1300);else if(S.open===id)addMsg(m)}).subscribe();
   q(sb.from('messages').select('*').eq('chat_id',id).order('created_at')).then(function(r){
     if(S.open!==id)return;
     var have=S.msgs;S.msgs=(r.data||[]).map(mm);
@@ -171,7 +171,7 @@ function thread(){
   if(!S.open){el.innerHTML='<div class="empty">একটা চ্যাট বেছে নিন।</div>';return}
   var id=S.open,oid=otherOf(id),p=S.users[oid]||{id:oid,name:'…',ints:[]},c=S.chats[id]||{},locked=(c.blockedBy||[]).length>0;
   var old=document.getElementById('msg'),val=old?old.value:'',had=old&&document.activeElement===old;
-  el.innerHTML='<div class="th"><button class="btn sm ghost back" data-act="backlist">‹ ফিরুন</button>'+avatar(p,'sm')+'<div class="grow"><b>'+esc(p.name)+'</b><div class="meta">'+esc(p.area||'')+(p.ver?' · যাচাইকৃত':'')+'</div></div>'+
+  el.innerHTML='<div class="th"><button class="btn sm ghost back" data-act="backlist">‹ ফিরুন</button>'+avatar(p,'sm')+'<div class="grow"><b>'+esc(p.name)+'</b>'+(p.is_demo?' <span class="tag">ডেমো</span>':'')+'<div class="meta">'+esc(p.area||'')+(p.ver?' · যাচাইকৃত':'')+'</div></div>'+
    '<button class="btn sm ghost" data-act="call">ভিডিও কল</button><button class="btn sm warn" data-act="report" data-id="'+oid+'">রিপোর্ট</button><button class="btn sm warn" data-act="block" data-id="'+oid+'">ব্লক</button></div>'+
    '<div class="msgs" id="msgs" role="log" aria-live="polite">'+(S.msgs.length?S.msgs.map(function(m){return '<div class="m '+(m.from===S.uid?'me':'them')+'">'+esc(m.x)+'<small>'+fmt(new Date(m.t))+'</small></div>'}).join(''):'<p class="note" style="text-align:center;margin:auto">প্রথম মেসেজটা লিখে কথা শুরু করুন।</p>')+'</div>'+
    (locked?'<div class="lock">এই চ্যাটে আর মেসেজ পাঠানো যাবে না।</div>':'<form class="sendf" data-form="send"><label for="msg" style="position:absolute;left:-9999px">মেসেজ লিখুন</label><input class="in" id="msg" autocomplete="off" placeholder="একটা মেসেজ লিখুন…" maxlength="500"><button class="btn" type="submit">পাঠান</button></form>');
