@@ -1,6 +1,8 @@
 (function(){
 var CFG=window.KOTHA_CONFIG||{};
 var AREAS=['ধানমন্ডি','উত্তরা','মিরপুর','গুলশান','মোহাম্মদপুর','বনানী','বাড্ডা','মতিঝিল','অন্য এলাকা'];
+var AREA_EN={'ধানমন্ডি':'Dhanmondi','উত্তরা':'Uttara','মিরপুর':'Mirpur','গুলশান':'Gulshan','মোহাম্মদপুর':'Mohammadpur','বনানী':'Banani','বাড্ডা':'Badda','মতিঝিল':'Motijheel','অন্য এলাকা':'Other area'};
+function areaEn(a){return AREA_EN[a]||a||''}
 var INTS=['বই পড়া','ভ্রমণ','রান্না','ক্রিকেট','গান','সিনেমা','ফটোগ্রাফি','ফুটবল'];
 var REASONS=['ভুয়া প্রোফাইল মনে হচ্ছে','হয়রানি বা বিরক্ত করছে','অশালীন ছবি বা কথা','প্রতারণা বা টাকা চাইছে','অন্য কারণ'];
 var GF=CFG.girlsFirst===true;
@@ -16,6 +18,9 @@ function bn(n){return String(n).replace(/\d/g,function(d){return '০১২৩�
 function en(s){return String(s).replace(/[০-৯]/g,function(d){return '০১২৩৪৫৬৭৮৯'.indexOf(d)})}
 function hue(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%360;return h}
 var IC={
+ img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>',
+ thumb:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 10h4v11H2zM8 10l4-7c1.6 0 2.6 1.2 2.2 2.8L13.600 9H20a2 2 0 0 1 2 2.400l-1.500 8A2 2 0 0 1 18.500 21H8z"/></svg>',
+ edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>',
  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/></svg>',
  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
@@ -86,7 +91,7 @@ function getUser(uid){
   }).catch(function(){return unknownUser(uid)});
 }
 var VER='<span class="ver"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5"/><path d="m4.2 7.2 2 2 3.6-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>ছবি যাচাইকৃত</span>';
-var LOGO='<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#0F6B4F"/><path d="M10 12.5C10 11.1 11.1 10 12.5 10h11c1.4 0 2.5 1.1 2.5 2.5v7c0 1.4-1.1 2.5-2.5 2.5H18l-4 3.5V22h-1.5C11.1 22 10 20.9 10 19.5v-7Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+var LOGO='<img class="logo" src="icon-192.png" width="40" height="40" alt="">';
 
 /* ---------- মডাল ---------- */
 function modal(html){var m=document.getElementById('modal');m.innerHTML='<div class="overlay" data-act="mclose"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mt">'+html+'</div></div>';m.hidden=false;var f=m.querySelector('button,input');if(f)f.focus()}
@@ -106,14 +111,15 @@ function markRead(id){var c=S.chats[id];READ[S.uid+id]=Math.max(Date.now(),c?ms(
 
 function render(){
   if(rec&&(S.tab!=='chats'||S.open!==rec.chat))stopRec(true);
-  var h=head();
+  var full=S.step==='app'&&S.tab==='chats'&&S.open&&window.innerWidth<=720;
+  var h=full?'':head();
   if(S.step==='boot')h+='<div class="card empty">লোড হচ্ছে…</div>';
   else if(S.step==='phone')h+=phoneView();
   else if(S.step==='setup')h+=setupView();
   else h+=S.tab==='find'?findView():S.tab==='chats'?chatsView():S.tab==='req'?reqView():meView();
-  var nav=S.step==='app'&&!(S.tab==='chats'&&S.open&&window.innerWidth<=720);
+  var nav=S.step==='app'&&!full;
   if(nav)h+='<nav class="bnav" id="bnav" aria-label="প্রধান মেনু">'+tabsHtml()+'</nav>';
-  document.body.classList.toggle('hasnav',nav);
+  document.body.classList.toggle('hasnav',nav);document.body.classList.toggle('inchat',!!full);
   app.innerHTML=h;
   if(S.step==='app'&&S.tab==='find')results();
   if(S.step==='app'&&S.tab==='chats'){refreshList();ensureMsgs();thread()}
@@ -224,14 +230,26 @@ function ensureMsgs(){
     thread();markRead(id);
   }).catch(fail);
 }
-function bubble(m){
-  var mine=m.from===S.uid,body;
-  if(m.kind==='image')body='<img class="mimg" src="'+esc(m.url)+'" alt="পাঠানো ছবি" data-act="viewimg" data-src="'+esc(m.url)+'" loading="lazy">';
-  else if(m.kind==='voice')body='<div class="voice"><button class="pl" data-act="play" data-id="'+m.id+'" data-src="'+esc(m.url)+'" data-dur="'+(m.dur||0)+'" aria-label="ভয়েস চালান">'+(auId===String(m.id)&&au&&!au.paused?IC.pause:IC.play)+'</button><div class="vbar"><i id="vb'+m.id+'"></i></div><span class="vd">'+clock(m.dur||0)+'</span></div>';
-  else body=esc(m.x);
-  return '<div class="m '+(mine?'me':'them')+'">'+body+'<small>'+fmt(new Date(m.t))+'</small></div>';
+function bubbleBody(m){
+  if(m.kind==='image')return '<img class="mimg" src="'+esc(m.url)+'" alt="পাঠানো ছবি" data-act="viewimg" data-src="'+esc(m.url)+'" loading="lazy">';
+  if(m.kind==='voice')return '<div class="voice"><button class="pl" data-act="play" data-id="'+m.id+'" data-src="'+esc(m.url)+'" data-dur="'+(m.dur||0)+'" aria-label="ভয়েস চালান">'+(auId===String(m.id)&&au&&!au.paused?IC.pause:IC.play)+'</button><div class="vbar"><i id="vb'+m.id+'"></i></div><span class="vd">'+clock(m.dur||0)+'</span></div>';
+  return esc(m.x);
 }
-function syncSend(){var n=document.getElementById('msg'),s=document.getElementById('sendb'),m=document.getElementById('micb');if(!n||!s||!m)return;var has=n.value.trim().length>0;s.hidden=!has;m.hidden=has}
+function msgList(list,p){
+  var out='',GAP=5*60000,SEP=20*60000;
+  list.forEach(function(m,i){
+    var pr=list[i-1],nx=list[i+1],t=ms(m.t);
+    if(!pr||t-ms(pr.t)>SEP)out+='<div class="tsep">'+fmt(new Date(m.t))+'</div>';
+    var g1=pr&&pr.from===m.from&&t-ms(pr.t)<=GAP&&!(t-ms(pr.t)>SEP),g2=nx&&nx.from===m.from&&ms(nx.t)-t<=GAP;
+    var mine=m.from===S.uid,big=m.kind==='text'&&/^(\p{Extended_Pictographic}|\s)+$/u.test(m.x||'')&&(m.x||'').length<=8;
+    var cls='m '+(mine?'me':'them')+(g1?' g1':'')+(g2?' g2':'')+(m.kind==='image'?' img':'')+(big?' big':'');
+    out+='<div class="mr '+(mine?'me':'them')+(g1?' g1':'')+'">'+(mine?'':'<span class="mav">'+(g2?'':avatar(p,'xs'))+'</span>')+'<div class="'+cls+'" title="'+fmt(new Date(m.t))+'">'+bubbleBody(m)+'</div></div>';
+  });
+  return out;
+}
+function syncSend(){var n=document.getElementById('msg'),s=document.getElementById('sendb'),m=document.getElementById('likeb');if(!n||!s||!m)return;var has=n.value.trim().length>0;s.hidden=!has;m.hidden=has}
+function fitThread(){var t=document.getElementById('thread');if(!t||!t.classList.contains('full'))return;var v=window.visualViewport;t.style.height=(v?v.height:window.innerHeight)+'px';t.style.top=(v?v.offsetTop:0)+'px';var m=document.getElementById('msgs');if(m)m.scrollTop=m.scrollHeight}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitThread);visualViewport.addEventListener('scroll',fitThread)}
 function thread(){
   var el=document.getElementById('thread');if(!el)return;
   if(!S.open){el.innerHTML='<div class="empty">একটা চ্যাট বেছে নিন।</div>';return}
@@ -239,10 +257,11 @@ function thread(){
   var old=document.getElementById('msg'),val=old?old.value:'',had=old&&document.activeElement===old,comp;
   if(locked)comp='<div class="lock">এই চ্যাটে আর মেসেজ পাঠানো যাবে না।</div>';
   else if(rec&&rec.chat===id)comp='<div class="recbar"><button class="ibtn plain" data-act="rec-cancel" aria-label="বাতিল">'+IC.trash+'</button><span class="rdot"></span><span id="rect">'+clock(Math.round((Date.now()-rec.start)/1000))+'</span><span class="rtxt">রেকর্ড হচ্ছে…</span><button class="ibtn" data-act="rec-send" aria-label="পাঠান">'+IC.send+'</button></div>';
-  else comp='<form class="sendf" data-form="send"><button type="button" class="ibtn plain" data-act="attach" aria-label="ছবি পাঠান">'+IC.clip+'</button><label for="msg" style="position:absolute;left:-9999px">মেসেজ লিখুন</label><input class="in" id="msg" autocomplete="off" placeholder="মেসেজ লিখুন" maxlength="500"><button type="submit" class="ibtn" id="sendb" hidden aria-label="পাঠান">'+IC.send+'</button><button type="button" class="ibtn" id="micb" data-act="rec" aria-label="ভয়েস মেসেজ রেকর্ড করুন">'+IC.mic+'</button></form><input type="file" id="img" accept="image/*" hidden>';
+  else comp='<form class="sendf" data-form="send"><button type="button" class="ibtn plain" id="micb" data-act="rec" aria-label="ভয়েস মেসেজ রেকর্ড করুন">'+IC.mic+'</button><button type="button" class="ibtn plain" data-act="attach" aria-label="ছবি পাঠান">'+IC.img+'</button><label for="msg" style="position:absolute;left:-9999px">মেসেজ লিখুন</label><input class="in" id="msg" autocomplete="off" placeholder="Aa" maxlength="500"><button type="submit" class="ibtn plain" id="sendb" hidden aria-label="পাঠান">'+IC.send+'</button><button type="button" class="ibtn plain" id="likeb" data-act="thumb" aria-label="লাইক পাঠান">'+IC.thumb+'</button></form><input type="file" id="img" accept="image/*" hidden>';
   el.innerHTML='<div class="th"><button class="ibtn plain back" data-act="backlist" aria-label="ফিরুন">'+IC.back+'</button>'+avatar(p,'sm')+'<div class="grow"><b>'+esc(p.name)+'</b>'+(p.is_demo?' <span class="tag" style="color:var(--fg)">ডেমো</span>':'')+'<div class="meta">'+esc(p.area||'')+(p.ver?' · যাচাইকৃত':'')+'</div></div>'+
    '<button class="ibtn plain" data-act="call" aria-label="ভিডিও কল">'+IC.video+'</button><button class="ibtn plain" data-act="more" aria-label="আরও">'+IC.more+'</button></div>'+
-   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+(S.msgs.length?S.msgs.map(bubble).join(''):'<p class="note" style="text-align:center;margin:auto">প্রথম মেসেজটা লিখে কথা শুরু করুন।</p>')+'</div>'+comp;
+   '<div class="msgs" id="msgs" role="log" aria-live="polite">'+(S.msgs.length?msgList(S.msgs,p):'<p class="note" style="text-align:center;margin:auto">প্রথম মেসেজটা লিখে কথা শুরু করুন।</p>')+'</div>'+comp;
+  el.classList.toggle('full',window.innerWidth<=720);fitThread();
   var m=document.getElementById('msgs');m.scrollTop=m.scrollHeight;
   var n=document.getElementById('msg');if(n){n.value=val;syncSend();if(had)n.focus()}
 }
@@ -264,15 +283,15 @@ function frBtn(pid){
 }
 function profHero(p,mine){
   return '<div class="cover" style="'+coverStyle(p)+'">'+(mine?'<button class="camb" data-act="pickcover" aria-label="ব্যাকগ্রাউন্ড ছবি বদলান">'+IC.cam+'</button><input type="file" id="cv2" accept="image/*" hidden>':'')+'</div>'+
-  '<div class="pavrow"><div class="pav">'+avatar(p,'xl')+(mine?'<button class="camb sm" data-act="pick" aria-label="প্রোফাইল ছবি বদলান">'+IC.cam+'</button><input type="file" id="pf2" accept="image/*" hidden>':'')+'</div></div>';
+  '<div class="pavrow"><div class="pav">'+avatar(p,'xl')+(mine?'<button class="camb sm" data-act="pick" aria-label="প্রোফাইল ছবি বদলান">'+IC.cam+'</button><input type="file" id="pf2" accept="image/*" hidden>':'')+'</div>'+(mine?'<button class="btn sm ghost editb" data-act="editprof">'+IC.edit+' প্রোফাইল এডিট</button>':'')+'</div>';
 }
 function meView(){
   var m=S.me,m2=Object.assign({},m,{id:S.uid});
   return '<div class="card pcard"><div class="phero">'+profHero(m2,true)+'</div><div class="pbody">'+
-  '<div class="name" style="font-size:24px">'+esc(m.name)+'</div><div class="meta">'+bn(m.age)+' বছর · '+esc(m.area)+' · '+(m.g==='m'?'ছেলে':'মেয়ে')+'</div>'+
-  '<div class="stats"><button class="lnk" data-act="tab" data-v="req"><b>'+bn(myFriends().length)+'</b> বন্ধু</button></div>'+
+  '<div class="name" style="font-size:24px">'+esc(m.name)+'</div><div class="meta">'+esc(m.age)+' years · '+esc(areaEn(m.area))+' · '+(m.g==='m'?'Male':'Female')+'</div>'+
+  '<div class="stats"><button class="lnk" data-act="tab" data-v="req"><b>'+myFriends().length+'</b> Friends</button></div>'+
   '<p>'+esc(m.bio||'কোনো পরিচিতি লেখা হয়নি।')+'</p><div class="chips" style="gap:6px">'+(m.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div>'+
-  '<p class="note">ছবিতে ট্যাপ করে প্রোফাইল ছবি ও ব্যাকগ্রাউন্ড ছবি বদলান।</p>'+
+  '<p class="note">"প্রোফাইল এডিট" বোতামে বা ছবির ক্যামেরা আইকনে চেপে ছবি বদলান।</p>'+
   '<p class="note">আপনি কোড ছাড়া ঢুকেছেন। এই ব্রাউজারের তথ্য মুছে গেলে বা অন্য ফোনে খুললে এই অ্যাকাউন্ট ফিরে পাওয়া যাবে না।</p>'+
   '<p class="note">ব্লক করা: '+bn(Object.keys(S.blocked).length)+' জন</p>'+
   '<div class="row" style="flex-wrap:wrap"><button class="btn warn" data-act="delacc">অ্যাকাউন্ট মুছুন</button></div></div></div>';
@@ -525,12 +544,14 @@ document.addEventListener('click',function(e){
   if(a==='frsend'){mclose();frAct(id,'send');return}
   if(a==='fraccept'){mclose();frAct(id,'accept');return}
   if(a==='frdecline'||a==='frcancel'){mclose();frAct(id,'remove');return}
-  if(a==='pickcover'){var ci=document.getElementById('cv2');if(ci)ci.click();return}
+  if(a==='editprof'){var em=S.me;modal('<h2 id="mt" style="font-size:22px">প্রোফাইল এডিট</h2><form data-form="editp"><div class="ph" style="margin-bottom:14px">'+avatar(Object.assign({},em,{id:S.uid}))+'<div class="opts" style="gap:8px;flex:1"><button type="button" class="btn sm ghost" data-act="pick">প্রোফাইল ছবি বদলান</button><button type="button" class="btn sm ghost" data-act="pickcover">ব্যাকগ্রাউন্ড ছবি বদলান</button></div></div><div class="field"><label for="enm">নাম</label><input class="in" id="enm" maxlength="40" value="'+esc(em.name)+'"></div><div class="field" style="margin-top:12px"><label for="ebi">নিজের সম্পর্কে</label><textarea class="in" id="ebi" rows="3" maxlength="200" style="padding:12px 14px;min-height:90px">'+esc(em.bio||'')+'</textarea></div><div class="err" id="ee" role="alert"></div><div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn" type="submit">সেভ করুন</button><button class="btn ghost" type="button" data-act="mcancel">বাতিল</button></div></form>');return}
+  if(a==='pickcover'){mclose();var ci=document.getElementById('cv2');if(ci)ci.click();return}
   if(a==='viewprof'){var vp=S.users[id]||unknownUser(id);modal('<h2 id="mt" style="position:absolute;left:-9999px">'+esc(vp.name)+'</h2><div class="phero" style="margin:-24px -24px 0;border-radius:20px 20px 0 0;overflow:hidden">'+profHero(vp,false)+'</div><div class="name" style="font-size:22px;margin-top:-4px">'+esc(vp.name)+(vp.is_demo?' <span class="tag">ডেমো</span>':'')+'</div><div class="meta">'+bn(vp.age)+' বছর · '+esc(vp.area)+'</div><p>'+esc(vp.bio||'')+'</p><div class="chips" style="gap:6px">'+(vp.ints||[]).map(function(i){return '<span class="tag">'+esc(i)+'</span>'}).join('')+'</div><div class="row" style="flex-wrap:wrap">'+frBtn(id)+'<button class="btn ghost" data-act="mcancel">বন্ধ করুন</button></div>');return}
   if(a==='call'){startCall();return}
   if(a==='more'){var oid=otherOf(S.open);modal('<h2 id="mt" style="font-size:22px">আরও</h2><div class="opts" style="gap:8px"><button class="btn ghost" data-act="report" data-id="'+oid+'">রিপোর্ট করুন</button><button class="btn warn" data-act="block" data-id="'+oid+'">ব্লক করুন</button><button class="btn ghost" data-act="mcancel">বন্ধ করুন</button></div>');return}
+  if(a==='thumb'){sendMsg('👍');return}
   if(a==='attach'){var fi=document.getElementById('img');if(fi)fi.click();return}
-  if(a==='pick'){var pi=document.getElementById('pf2');if(pi)pi.click();return}
+  if(a==='pick'){mclose();var pi=document.getElementById('pf2');if(pi)pi.click();return}
   if(a==='rec'){startRec();return}
   if(a==='rec-cancel'){stopRec(true);return}
   if(a==='rec-send'){stopRec(false);return}
@@ -570,6 +591,12 @@ document.addEventListener('submit',function(e){
     if(file&&file.size>15*1024*1024){err.textContent='ছবি অনেক বড়।';return}
     var go=document.getElementById('go');go.disabled=true;
     (file?uploadPhoto(file):Promise.resolve(null)).then(function(url){if(url)row.photo=url;return q(sb.from('profiles').insert(row))}).then(function(){return q(sb.from('private_info').upsert({id:S.uid,phone:S.phone||''}))}).then(function(){S.me=Object.assign({ver:false},row);S.users[S.uid]=S.me;enterApp()}).catch(function(x){go.disabled=false;err.textContent=serr(x)});
+    return;
+  }
+  if(k==='editp'){
+    var en2=document.getElementById('enm').value.trim(),eb=document.getElementById('ebi').value.trim(),ee=document.getElementById('ee');
+    if(!en2){ee.textContent='নাম লিখুন।';return}
+    q(sb.from('profiles').update({name:en2,bio:eb}).eq('id',S.uid)).then(function(){S.me.name=en2;S.me.bio=eb;S.users[S.uid]=Object.assign({id:S.uid},S.me);mclose();render();toast('প্রোফাইল সেভ হয়েছে')}).catch(function(x){ee.textContent=serr(x)});
     return;
   }
   if(k==='send'){

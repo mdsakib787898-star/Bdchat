@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>কথা</title>
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4F">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: একটি কলামের অ্যাপ, উপরে ব্র্যান্ড ও ট্যাব, নিচে বিষয়বস্তু; চ্যাট ডেস্কটপে দুই ভাগ, ফোনে এক ভাগ */
@@ -12,6 +16,7 @@
   --accent:#0F6B4F; --accent-ink:#FFFFFF; --accent-text:#0F6B4F; --accent-soft:#E6F2ED;
   --warn:#B3321F; --warn-soft:#FBE9E5; --bubble-in:#F0EBE6;
   --wa-bg:#EFE7DD; --wa-out:#D9FDD3; --wa-in:#FFFFFF; --wa-ink:#111B21; --wa-head:#0B6B5A; --wa-head-ink:#FFFFFF;
+  --ms-me:#0084FF; --ms-me-ink:#FFFFFF; --ms-in:#E9EAEE; --ms-ink:#050505;
   --font:'Hind Siliguri',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 @media (prefers-color-scheme: dark){
@@ -20,6 +25,7 @@
     --accent:#2FA37A; --accent-ink:#06150F; --accent-text:#6FD6AF; --accent-soft:#1B3A30;
     --warn:#FF9A87; --warn-soft:#3A211D; --bubble-in:#283033; color-scheme:dark;
     --wa-bg:#0B141A; --wa-out:#005C4B; --wa-in:#202C33; --wa-ink:#E9EDEF; --wa-head:#1F2C34; --wa-head-ink:#E9EDEF;
+    --ms-me:#0A84FF; --ms-me-ink:#FFFFFF; --ms-in:#303335; --ms-ink:#E4E6EB;
   }
 }
 :root[data-theme="dark"]{
@@ -27,6 +33,7 @@
   --accent:#2FA37A; --accent-ink:#06150F; --accent-text:#6FD6AF; --accent-soft:#1B3A30;
   --warn:#FF9A87; --warn-soft:#3A211D; --bubble-in:#283033; color-scheme:dark;
   --wa-bg:#0B141A; --wa-out:#005C4B; --wa-in:#202C33; --wa-ink:#E9EDEF; --wa-head:#1F2C34; --wa-head-ink:#E9EDEF;
+    --ms-me:#0A84FF; --ms-me-ink:#FFFFFF; --ms-in:#303335; --ms-ink:#E4E6EB;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:17px;line-height:1.6}
@@ -173,6 +180,46 @@ textarea.in{padding:10px 14px;min-height:96px;resize:vertical}
 .frow{display:flex;align-items:center;gap:12px;padding:12px}
 .frow .facts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:480px){.frow{flex-wrap:wrap}.frow .facts{width:100%;justify-content:flex-start}}
+
+.logo{border-radius:12px;object-fit:cover;display:block}
+.pavrow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.editb{margin-bottom:6px;display:inline-flex;align-items:center;gap:6px}
+/* Messenger-স্টাইল চ্যাট (আগের WhatsApp স্টাইলের উপর) */
+.thread{background:var(--surface)}
+.th{background:var(--surface);color:var(--fg);border-bottom:1px solid var(--line);padding:8px 10px;gap:8px}
+.th .meta{color:var(--muted);opacity:1;font-size:13px}
+.th .grow b{font-size:17px}
+.th .ibtn.plain{color:var(--ms-me)}
+.th .tag{background:var(--ms-in);color:var(--fg)}
+.msgs{background:var(--surface);gap:2px;padding:12px 10px}
+.tsep{align-self:center;color:var(--muted);font-size:12px;margin:10px 0 6px}
+.mr{display:flex;align-items:flex-end;gap:6px;margin-top:8px}
+.mr.me{justify-content:flex-end}
+.mav{flex:none;width:28px;height:28px}
+.mav .av{width:28px;height:28px;font-size:12px}
+.m{max-width:76%;padding:8px 12px;border-radius:18px;box-shadow:none;line-height:1.4;font-size:16.5px;overflow-wrap:anywhere}
+.m.them{background:var(--ms-in);color:var(--ms-ink);align-self:auto;border-radius:18px}
+.m.me{background:var(--ms-me);color:var(--ms-me-ink);align-self:auto;border-radius:18px}
+.m.me.g1{border-top-right-radius:5px}.m.me.g2{border-bottom-right-radius:5px}
+.m.them.g1{border-top-left-radius:5px}.m.them.g2{border-bottom-left-radius:5px}
+.mr.g1{margin-top:2px}
+.m.img{padding:0;background:none;box-shadow:none}
+.m.img .mimg{border-radius:18px;width:220px;max-width:100%}
+.m.big{background:none;font-size:40px;padding:0;line-height:1.2}
+.m.me .pl{background:#fff;color:var(--ms-me)}
+.m.me .vbar{background:rgba(255,255,255,.35)}
+.m.me .vbar i{background:#fff}
+.m.them .pl{background:var(--ms-me);color:#fff}
+.sendf{background:var(--surface);border-top:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));gap:2px}
+.sendf .in{border:0;background:var(--ms-in);color:var(--ms-ink);border-radius:999px;min-height:42px;padding:0 16px}
+.sendf .ibtn.plain{color:var(--ms-me);width:40px;height:44px}
+.sendf .ibtn svg{width:24px;height:24px}
+.recbar .ibtn{background:var(--ms-me)}
+/* ফোনে চ্যাট খুললে পুরো স্ক্রিন */
+.thread.full{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:30;border:0;border-radius:0;max-width:none}
+.thread.full .msgs{flex:1;min-height:0;max-height:none}
+body.inchat .wrap{padding:0}
+@media (max-width:720px){.th .back{display:inline-flex;color:var(--ms-me)}}
 
 .callui{position:fixed;inset:0;background:#000;z-index:70;display:flex;flex-direction:column}
 .callui #rv{flex:1;width:100%;min-height:0;object-fit:cover;background:#111}
