@@ -221,6 +221,28 @@ textarea.in{padding:10px 14px;min-height:96px;resize:vertical}
 body.inchat .wrap{padding:0}
 @media (max-width:720px){.th .back{display:inline-flex;color:var(--ms-me)}}
 
+/* প্রোফাইল দেখার পূর্ণ পেজ */
+.phb{cursor:pointer;min-width:0}
+.pvpage{max-width:640px;margin:0 auto;background:var(--surface);min-height:100vh;padding-bottom:40px}
+body.inchat .wrap{padding:0}
+.pvback{position:fixed;top:max(10px,env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));z-index:25;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.pvback svg{width:22px;height:22px}
+.cover.big{height:190px}
+.pvhead{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin-top:-56px;padding:0 16px}
+.pvav{border-radius:50%;cursor:pointer}
+.av.xxl{width:112px;height:112px;border:4px solid var(--surface)}
+.pvname{font-size:26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.rbs{display:flex;justify-content:center;gap:10px;padding:18px 12px;flex-wrap:wrap}
+.rb{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:var(--fg);font-size:13px;cursor:pointer;min-width:72px;padding:0}
+.rc{width:48px;height:48px;border-radius:50%;background:var(--ms-in);color:var(--fg);display:inline-flex;align-items:center;justify-content:center}
+.rc.on{background:var(--ms-me);color:#fff}
+.rc svg{width:22px;height:22px}
+.pvsec{padding:8px 18px;display:flex;flex-direction:column;gap:10px}
+.pvbio{font-size:17px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.pt{aspect-ratio:1;border:0;padding:0;background:var(--ms-in);cursor:pointer;overflow:hidden;border-radius:6px}
+.pt img{width:100%;height:100%;object-fit:cover;display:block}
+
 .callui{position:fixed;inset:0;background:#000;z-index:70;display:flex;flex-direction:column}
 .callui #rv{flex:1;width:100%;min-height:0;object-fit:cover;background:#111}
 .callui #lv{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));width:110px;height:150px;object-fit:cover;border-radius:12px;border:2px solid #fff;background:#222}
